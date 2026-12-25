@@ -1,0 +1,95 @@
+package com.retroactive.timestamper.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.retroactive.timestamper.domain.StampCorner
+import com.retroactive.timestamper.domain.StampLayoutCalculator
+import com.retroactive.timestamper.domain.StampSettings
+import com.retroactive.timestamper.domain.StampStyle
+
+@Composable
+fun StampPreview(
+    model: Any,
+    lines: List<String>,
+    settings: StampSettings,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFE2E8F0)),
+    ) {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (lines.isNotEmpty()) {
+            val alignment = when (settings.corner) {
+                StampCorner.TOP_LEFT -> Alignment.TopStart
+                StampCorner.TOP_RIGHT -> Alignment.TopEnd
+                StampCorner.BOTTOM_LEFT -> Alignment.BottomStart
+                StampCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
+            }
+            val textSize = StampLayoutCalculator.previewTextSp(settings.textSize)
+            val style = when (settings.style) {
+                StampStyle.DARK_PILL -> TextStyle(
+                    color = Color.White,
+                    fontSize = textSize.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                StampStyle.WHITE_SHADOW -> TextStyle(
+                    color = Color.White,
+                    fontSize = textSize.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
+                )
+                StampStyle.CLASSIC_AMBER -> TextStyle(
+                    color = Color(0xFFFFB000),
+                    fontSize = textSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(alignment)
+                    .padding(10.dp)
+                    .then(
+                        if (settings.style == StampStyle.DARK_PILL) {
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xB3000000))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        } else {
+                            Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        },
+                    ),
+            ) {
+                lines.forEach { line ->
+                    Text(text = line, style = style)
+                }
+            }
+        }
+    }
+}

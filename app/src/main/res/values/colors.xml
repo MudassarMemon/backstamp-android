@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#F8F9FA</color>
+    <color name="cobalt">#2563EB</color>
+    <color name="slate_900">#0F172A</color>
+    <color name="ic_launcher_background">#2563EB</color>
+</resources>

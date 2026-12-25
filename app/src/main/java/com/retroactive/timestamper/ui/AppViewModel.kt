@@ -1,0 +1,372 @@
+package com.retroactive.timestamper.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.retroactive.timestamper.capture.CaptureFix
+import com.retroactive.timestamper.capture.CapturedPhotoWriter
+import com.retroactive.timestamper.data.BatchIndexRepository
+import com.retroactive.timestamper.data.ExportBatchRecord
+import com.retroactive.timestamper.data.ExportPhotoRecord
+import com.retroactive.timestamper.data.ImportedPhoto
+import com.retroactive.timestamper.data.PhotoImportRepository
+import com.retroactive.timestamper.data.StampSettingsRepository
+import com.retroactive.timestamper.domain.MetadataOverride
+import com.retroactive.timestamper.domain.MissingField
+import com.retroactive.timestamper.domain.MissingMetadataPolicy
+import com.retroactive.timestamper.domain.PhotoMetadata
+import com.retroactive.timestamper.domain.StampContent
+import com.retroactive.timestamper.domain.StampDecision
+import com.retroactive.timestamper.domain.StampSettings
+import com.retroactive.timestamper.export.MediaStoreExporter
+import com.retroactive.timestamper.export.PdfPhoto
+import com.retroactive.timestamper.export.PdfSheetExporter
+import com.retroactive.timestamper.imaging.PhotoStampingEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+
+data class SelectedPhoto(
+    val imported: ImportedPhoto,
+    val override: MetadataOverride = MetadataOverride(),
+) {
+    val id: String get() = imported.id
+    val metadata: PhotoMetadata get() = imported.metadata
+}
+
+data class StampProgress(
+    val running: Boolean = false,
+    val current: Int = 0,
+    val total: Int = 0,
+    val message: String = "",
+)
+
+data class UiMessage(
+    val text: String,
+    val isError: Boolean = false,
+)
+
+data class AppUiState(
+    val photos: List<SelectedPhoto> = emptyList(),
+    val settings: StampSettings = StampSettings(),
+    val batches: List<ExportBatchRecord> = emptyList(),
+    val progress: StampProgress = StampProgress(),
+    val message: UiMessage? = null,
+    val reviewIndex: Int = 0,
+    val showMissingOnly: Boolean = false,
+)
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val settingsRepo = StampSettingsRepository(application)
+    private val batchRepo = BatchIndexRepository(application)
+    private val importer = PhotoImportRepository(application)
+    private val engine = PhotoStampingEngine()
+    private val mediaStore = MediaStoreExporter(application)
+    private val pdfExporter = PdfSheetExporter()
+
+    private val photos = MutableStateFlow<List<SelectedPhoto>>(emptyList())
+    private val batches = MutableStateFlow(batchRepo.load())
+    private val progress = MutableStateFlow(StampProgress())
+    private val message = MutableStateFlow<UiMessage?>(null)
+    private val reviewIndex = MutableStateFlow(0)
+    private val showMissingOnly = MutableStateFlow(false)
+    private val settingsState = MutableStateFlow(StampSettings())
+
+    val uiState: StateFlow<AppUiState> = combine(
+        photos,
+        settingsState,
+        batches,
+        progress,
+        combine(message, reviewIndex, showMissingOnly) { msg, index, missingOnly ->
+            Triple(msg, index, missingOnly)
+        },
+    ) { photoList, settings, batchList, stampProgress, extra ->
+        AppUiState(
+            photos = photoList,
+            settings = settings,
+            batches = batchList,
+            progress = stampProgress,
+            message = extra.first,
+            reviewIndex = extra.second,
+            showMissingOnly = extra.third,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
+
+    init {
+        viewModelScope.launch {
+            settingsRepo.settings.collect { settingsState.value = it }
+        }
+    }
+
+    fun consumeMessage() {
+        message.value = null
+    }
+
+    fun updateSettings(transform: (StampSettings) -> StampSettings) {
+        viewModelScope.launch { settingsRepo.update(transform) }
+    }
+
+    fun importUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            progress.value = StampProgress(true, 0, uris.size, "Reading photos…")
+            val imported = mutableListOf<SelectedPhoto>()
+            uris.forEachIndexed { index, uri ->
+                progress.value = StampProgress(true, index + 1, uris.size, "Reading photo ${index + 1} of ${uris.size}…")
+                try {
+                    val photo = withContext(Dispatchers.IO) { importer.importUri(uri) }
+                    imported += SelectedPhoto(photo)
+                } catch (error: Exception) {
+                    message.value = UiMessage("Could not read a selected photo: ${error.message}", true)
+                }
+            }
+            photos.value = photos.value + imported
+            progress.value = StampProgress()
+        }
+    }
+
+    fun addCapturedPhoto(file: File, fix: CaptureFix) {
+        viewModelScope.launch {
+            try {
+                val metadata = withContext(Dispatchers.IO) { CapturedPhotoWriter.attachTelemetry(file, fix) }
+                val imported = withContext(Dispatchers.IO) {
+                    importer.importCapturedFile(file, file.name, metadata)
+                }
+                photos.value = photos.value + SelectedPhoto(imported)
+            } catch (error: Exception) {
+                message.value = UiMessage("Could not keep the captured photo: ${error.message}", true)
+            }
+        }
+    }
+
+    fun removePhoto(id: String) {
+        photos.value = photos.value.filterNot { it.id == id }
+    }
+
+    fun clearPhotos() {
+        photos.value = emptyList()
+        reviewIndex.value = 0
+    }
+
+    fun setReviewIndex(index: Int) {
+        reviewIndex.value = index.coerceAtLeast(0)
+    }
+
+    fun setShowMissingOnly(enabled: Boolean) {
+        showMissingOnly.value = enabled
+    }
+
+    fun updateOverride(id: String, override: MetadataOverride) {
+        photos.value = photos.value.map { if (it.id == id) it.copy(override = override) else it }
+    }
+
+    fun applyOverrideToBatch(override: MetadataOverride) {
+        photos.value = photos.value.map { photo ->
+            photo.copy(
+                override = photo.override.copy(
+                    dateTime = override.dateTime ?: photo.override.dateTime,
+                    latitude = override.latitude ?: photo.override.latitude,
+                    longitude = override.longitude ?: photo.override.longitude,
+                    compassDegrees = override.compassDegrees ?: photo.override.compassDegrees,
+                ),
+            )
+        }
+    }
+
+    fun missingFields(photo: SelectedPhoto, settings: StampSettings = settingsState.value): List<MissingField> {
+        val resolved = StampContent.resolve(photo.metadata, photo.override)
+        return StampContent.missingFields(settings, resolved)
+    }
+
+    fun planFor(photo: SelectedPhoto, settings: StampSettings = settingsState.value) =
+        MissingMetadataPolicy.plan(photo.id, photo.metadata, settings, photo.override)
+
+    fun unresolvedCount(): Int {
+        val settings = settingsState.value
+        return photos.value.count { planFor(it, settings).decision == StampDecision.NEEDS_REVIEW }
+    }
+
+    fun stampBatch(onComplete: (String?) -> Unit) {
+        val currentPhotos = photos.value
+        val settings = settingsState.value
+        if (currentPhotos.isEmpty()) {
+            message.value = UiMessage("Select photos before stamping.", true)
+            onComplete(null)
+            return
+        }
+        val unresolved = currentPhotos.filter { planFor(it, settings).decision == StampDecision.NEEDS_REVIEW }
+        if (unresolved.isNotEmpty()) {
+            message.value = UiMessage(
+                "Fix or skip ${unresolved.size} photo(s) missing enabled metadata before stamping.",
+                true,
+            )
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            val stampable = currentPhotos.filter { planFor(it, settings).decision == StampDecision.STAMP }
+            if (stampable.isEmpty()) {
+                message.value = UiMessage("Every photo was skipped. Nothing to stamp.", true)
+                progress.value = StampProgress()
+                onComplete(null)
+                return@launch
+            }
+            val batchId = UUID.randomUUID().toString()
+            val workDir = File(getApplication<Application>().cacheDir, "stamp/$batchId").apply { mkdirs() }
+            val saved = mutableListOf<ExportPhotoRecord>()
+            try {
+                stampable.forEachIndexed { index, photo ->
+                    progress.value = StampProgress(
+                        running = true,
+                        current = index + 1,
+                        total = stampable.size,
+                        message = "Stamping ${index + 1} of ${stampable.size}…",
+                    )
+                    val plan = planFor(photo, settings)
+                    val output = File(workDir, "stamped_${index + 1}.${photo.imported.format.extension}")
+                    val result = withContext(Dispatchers.Default) {
+                        engine.stamp(
+                            inputFile = photo.imported.cacheFile,
+                            outputFile = output,
+                            settings = settings,
+                            resolved = plan.resolved,
+                            omitMissing = plan.omitMissing,
+                            format = photo.imported.format,
+                            sourceMetadata = photo.metadata,
+                        )
+                    }
+                    val displayName = stampedName(photo.imported.displayName, photo.imported.format.extension)
+                    val media = withContext(Dispatchers.IO) {
+                        mediaStore.saveImage(result.outputFile, displayName, photo.imported.format)
+                    }
+                    saved += ExportPhotoRecord(
+                        uri = media.uri.toString(),
+                        displayName = media.displayName,
+                        mimeType = media.mimeType,
+                        caption = result.lines.joinToString(" · "),
+                    )
+                }
+                val record = ExportBatchRecord(
+                    id = batchId,
+                    createdAtEpochMs = System.currentTimeMillis(),
+                    photos = saved,
+                )
+                withContext(Dispatchers.IO) { batchRepo.upsert(record) }
+                batches.value = batchRepo.load()
+                photos.value = emptyList()
+                progress.value = StampProgress()
+                message.value = UiMessage("Saved ${saved.size} stamped photo(s) to Pictures/Retroactive Photo Timestamper.")
+                onComplete(batchId)
+            } catch (error: Exception) {
+                progress.value = StampProgress()
+                message.value = UiMessage("Stamping failed: ${error.message}", true)
+                onComplete(null)
+            } finally {
+                workDir.deleteRecursively()
+            }
+        }
+    }
+
+    fun exportPdf(batchId: String) {
+        val batch = batches.value.firstOrNull { it.id == batchId } ?: return
+        viewModelScope.launch {
+            progress.value = StampProgress(true, 0, batch.photoCount, "Building PDF…")
+            try {
+                val context = getApplication<Application>()
+                val workDir = File(context.cacheDir, "pdf/${batch.id}").apply { mkdirs() }
+                val pdfPhotos = withContext(Dispatchers.IO) {
+                    batch.photos.mapIndexed { index, photo ->
+                        val copy = File(workDir, "page_$index")
+                        context.contentResolver.openInputStream(Uri.parse(photo.uri))?.use { input ->
+                            copy.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        PdfPhoto(copy, photo.caption.ifBlank { photo.displayName })
+                    }
+                }
+                val pdfFile = File(workDir, "batch.pdf")
+                withContext(Dispatchers.Default) {
+                    pdfExporter.export(pdfPhotos, pdfFile, "Retroactive Photo Timestamper")
+                }
+                val name = "timestamper_${batch.id.take(8)}.pdf"
+                val saved = withContext(Dispatchers.IO) { mediaStore.savePdf(pdfFile, name) }
+                val updated = batch.copy(pdfUri = saved.uri.toString(), pdfName = saved.displayName)
+                withContext(Dispatchers.IO) { batchRepo.upsert(updated) }
+                batches.value = batchRepo.load()
+                progress.value = StampProgress()
+                message.value = UiMessage("PDF saved to Documents/Retroactive Photo Timestamper.")
+                workDir.deleteRecursively()
+            } catch (error: Exception) {
+                progress.value = StampProgress()
+                message.value = UiMessage("PDF export failed: ${error.message}", true)
+            }
+        }
+    }
+
+    fun shareBatch(batchId: String) {
+        val batch = batches.value.firstOrNull { it.id == batchId } ?: return
+        val uris = ArrayList(batch.photos.map { Uri.parse(it.uri) })
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        getApplication<Application>().startActivity(
+            Intent.createChooser(intent, "Share stamped photos").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    fun sharePdf(batchId: String) {
+        val batch = batches.value.firstOrNull { it.id == batchId } ?: return
+        val uri = batch.pdfUri ?: return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        getApplication<Application>().startActivity(
+            Intent.createChooser(intent, "Share PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    fun openInGallery(batchId: String) {
+        val batch = batches.value.firstOrNull { it.id == batchId } ?: return
+        val first = batch.photos.firstOrNull() ?: return
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(first.uri), first.mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            getApplication<Application>().startActivity(intent)
+        } catch (_: Exception) {
+            message.value = UiMessage("No gallery app could open this photo.", true)
+        }
+    }
+
+    fun formatBatchTime(epochMs: Long): String {
+        val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy • h:mm a", Locale.US)
+        return Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(formatter)
+    }
+
+    private fun stampedName(original: String, extension: String): String {
+        val base = original.substringBeforeLast('.').ifBlank { "photo" }
+        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
+            .format(Instant.now().atZone(ZoneId.systemDefault()))
+        return "${base}_stamped_$stamp.$extension"
+    }
+}

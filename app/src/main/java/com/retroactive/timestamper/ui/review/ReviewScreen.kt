@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -89,6 +90,12 @@ fun ReviewScreen(
     val title = StampContent.titleFor(settings, current.override)
     val lines = StampContent.lines(settings, resolved, omitMissing = true, photoTitle = title)
     var settingsOpen by remember { mutableStateOf(false) }
+    var confirmMissing by remember { mutableStateOf(false) }
+    val missingPrompt = viewModel.missingInfoPrompt(settings)
+
+    fun startStamp() {
+        viewModel.stampBatch { id -> if (id != null) onStamped() }
+    }
 
     Column(
         modifier = Modifier
@@ -191,7 +198,9 @@ fun ReviewScreen(
             Spacer(Modifier.height(12.dp))
         }
         Button(
-            onClick = { viewModel.stampBatch { id -> if (id != null) onStamped() } },
+            onClick = {
+                if (missingPrompt.shouldShow) confirmMissing = true else startStamp()
+            },
             enabled = !progress.running && checkedPhotos.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -202,6 +211,25 @@ fun ReviewScreen(
             Text("Stamp ${checkedPhotos.size} Photos", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(20.dp))
+    }
+
+    if (confirmMissing) {
+        AlertDialog(
+            onDismissRequest = { confirmMissing = false },
+            title = { Text("Some photos are missing info") },
+            text = { Text(missingPrompt.body) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmMissing = false
+                        startStamp()
+                    },
+                ) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmMissing = false }) { Text("Go Back") }
+            },
+        )
     }
 }
 

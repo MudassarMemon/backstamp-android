@@ -85,6 +85,112 @@ class MediaStoreExporter(private val context: Context) {
         return SavedMedia(uri, displayName, "application/pdf")
     }
 
+    fun deleteOwnedExport(uriString: String): ExportDeleteOutcome {
+        if (uriString.isBlank()) return ExportDeleteOutcome.ALREADY_GONE
+        val uri = try {
+            Uri.parse(uriString)
+        } catch (_: Exception) {
+            return ExportDeleteOutcome.ALREADY_GONE
+        }
+        if (uri.scheme != "content") return ExportDeleteOutcome.ALREADY_GONE
+        return try {
+            when (queryOwnership(uri)) {
+                Ownership.FOREIGN -> ExportDeleteOutcome.SKIPPED_NOT_OWNED
+                Ownership.MISSING -> ExportDeleteOutcome.ALREADY_GONE
+                Ownership.OWNED, Ownership.UNKNOWN -> deleteUri(uri)
+            }
+        } catch (_: SecurityException) {
+            ExportDeleteOutcome.SKIPPED_NOT_OWNED
+        } catch (_: Exception) {
+            ExportDeleteOutcome.ALREADY_GONE
+        }
+    }
+
+    private fun deleteUri(uri: Uri): ExportDeleteOutcome {
+        return try {
+            val deleted = context.contentResolver.delete(uri, null, null)
+            if (deleted > 0) ExportDeleteOutcome.DELETED else ExportDeleteOutcome.ALREADY_GONE
+        } catch (_: SecurityException) {
+            ExportDeleteOutcome.SKIPPED_NOT_OWNED
+        } catch (_: Exception) {
+            ExportDeleteOutcome.ALREADY_GONE
+        }
+    }
+
+    private fun queryOwnership(uri: Uri): Ownership {
+        val projection = mutableListOf(MediaStore.MediaColumns.DISPLAY_NAME)
+        if (Build.VERSION.SDK_INT >= 29) {
+            projection += MediaStore.MediaColumns.RELATIVE_PATH
+        }
+        projection += MediaStore.MediaColumns.DATA
+        val columns = projection.toTypedArray()
+        val direct = readOwnership(uri, columns, null, null)
+        if (direct != Ownership.UNKNOWN) return direct
+        val id = uri.lastPathSegment ?: return Ownership.UNKNOWN
+        for (collection in candidateCollections()) {
+            val found = readOwnership(
+                collection,
+                columns,
+                "${MediaStore.MediaColumns._ID}=?",
+                arrayOf(id),
+            )
+            if (found != Ownership.UNKNOWN && found != Ownership.MISSING) return found
+            if (found == Ownership.MISSING) {
+                // Keep looking in other collections before deciding the row is gone.
+            }
+        }
+        return Ownership.UNKNOWN
+    }
+
+    private fun candidateCollections(): List<Uri> {
+        return if (Build.VERSION.SDK_INT >= 29) {
+            listOf(
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Files.getContentUri("external"),
+            )
+        } else {
+            listOf(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Files.getContentUri("external"),
+            )
+        }
+    }
+
+    private fun readOwnership(
+        uri: Uri,
+        projection: Array<String>,
+        selection: String?,
+        args: Array<String>?,
+    ): Ownership {
+        return try {
+            context.contentResolver.query(uri, projection, selection, args, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return Ownership.MISSING
+                val relative = if (Build.VERSION.SDK_INT >= 29) {
+                    cursor.columnIndexOrNull(MediaStore.MediaColumns.RELATIVE_PATH)?.let { cursor.getString(it) }
+                } else {
+                    null
+                }
+                val data = cursor.columnIndexOrNull(MediaStore.MediaColumns.DATA)?.let { cursor.getString(it) }
+                when {
+                    relative.isNullOrBlank() && data.isNullOrBlank() -> Ownership.OWNED
+                    OwnedExportGuard.isOwnedPath(relative, data) -> Ownership.OWNED
+                    else -> Ownership.FOREIGN
+                }
+            } ?: Ownership.UNKNOWN
+        } catch (_: Exception) {
+            Ownership.UNKNOWN
+        }
+    }
+
+    private fun android.database.Cursor.columnIndexOrNull(name: String): Int? {
+        val index = getColumnIndex(name)
+        return if (index >= 0) index else null
+    }
+
+    private enum class Ownership { OWNED, FOREIGN, MISSING, UNKNOWN }
+
     companion object {
         const val FOLDER_NAME = "Retroactive Photo Timestamper"
         const val IMAGE_RELATIVE_PATH = "Pictures/Retroactive Photo Timestamper"

@@ -15,13 +15,11 @@ class MissingMetadataPolicyTest {
     )
     private val stripped = PhotoMetadata()
     private val noCompass = complete.copy(compassDegrees = null)
-    private val settingsAsk = StampSettings(missingRule = MissingMetadataRule.ASK_MANUAL)
-    private val settingsOmit = StampSettings(missingRule = MissingMetadataRule.OMIT_MISSING)
-    private val settingsSkip = StampSettings(missingRule = MissingMetadataRule.SKIP_PHOTO)
+    private val settings = StampSettings()
 
     @Test
     fun completePhotoAlwaysStamps() {
-        val plan = MissingMetadataPolicy.plan("a", complete, settingsAsk, null)
+        val plan = MissingMetadataPolicy.plan("a", complete, settings, null)
         assertEquals(StampDecision.STAMP, plan.decision)
         assertTrue(plan.missing.isEmpty())
         assertTrue(plan.omitMissing)
@@ -29,34 +27,32 @@ class MissingMetadataPolicyTest {
 
     @Test
     fun missingDateOrLocationNeverBlocksStamp() {
-        listOf(settingsAsk, settingsOmit, settingsSkip).forEach { settings ->
-            val plan = MissingMetadataPolicy.plan("b", stripped, settings, null)
-            assertEquals(StampDecision.STAMP, plan.decision)
-            assertTrue(plan.omitMissing)
-            assertEquals(listOf(MissingField.DATE, MissingField.GPS), plan.missing)
-        }
-        val lines = StampContent.lines(settingsAsk, StampContent.resolve(stripped, null), omitMissing = true)
+        val plan = MissingMetadataPolicy.plan("b", stripped, settings, null)
+        assertEquals(StampDecision.STAMP, plan.decision)
+        assertTrue(plan.omitMissing)
+        assertEquals(listOf(MissingField.DATE, MissingField.GPS), plan.missing)
+        val lines = StampContent.lines(settings, StampContent.resolve(stripped, null), omitMissing = true)
         assertTrue(lines.isEmpty())
     }
 
     @Test
     fun compassAbsenceNeverProducesMissingInfo() {
-        val plan = MissingMetadataPolicy.plan("c", noCompass, settingsAsk, null)
+        val plan = MissingMetadataPolicy.plan("c", noCompass, settings, null)
         assertEquals(StampDecision.STAMP, plan.decision)
         assertTrue(plan.missing.isEmpty())
         assertFalse(plan.missing.contains(MissingField.COMPASS))
-        val strippedPlan = MissingMetadataPolicy.plan("d", stripped, settingsAsk, null)
+        val strippedPlan = MissingMetadataPolicy.plan("d", stripped, settings, null)
         assertFalse(strippedPlan.missing.contains(MissingField.COMPASS))
-        val fields = StampContent.missingFields(settingsAsk, StampContent.resolve(noCompass, null))
+        val fields = StampContent.missingFields(settings, StampContent.resolve(noCompass, null))
         assertTrue(fields.isEmpty())
     }
 
     @Test
     fun omitMissingStampsWithoutPlaceholders() {
-        val plan = MissingMetadataPolicy.plan("e", stripped, settingsOmit, null)
+        val plan = MissingMetadataPolicy.plan("e", stripped, settings, null)
         assertEquals(StampDecision.STAMP, plan.decision)
         assertTrue(plan.omitMissing)
-        val lines = StampContent.lines(settingsOmit, plan.resolved, plan.omitMissing)
+        val lines = StampContent.lines(settings, plan.resolved, plan.omitMissing)
         assertTrue(lines.isEmpty())
     }
 
@@ -68,7 +64,7 @@ class MissingMetadataPolicyTest {
             longitude = 20.0,
             compassDegrees = 90.0,
         )
-        val plan = MissingMetadataPolicy.plan("f", stripped, settingsAsk, override)
+        val plan = MissingMetadataPolicy.plan("f", stripped, settings, override)
         assertEquals(StampDecision.STAMP, plan.decision)
         assertTrue(plan.missing.isEmpty())
         assertEquals(10.0, plan.resolved.latitude)
@@ -76,7 +72,7 @@ class MissingMetadataPolicyTest {
 
     @Test
     fun uncheckedPhotoIsSkippedWithoutDeleting() {
-        val plan = MissingMetadataPolicy.plan("g", complete, settingsAsk, null, checked = false)
+        val plan = MissingMetadataPolicy.plan("g", complete, settings, null, checked = false)
         assertEquals(StampDecision.SKIP, plan.decision)
     }
 
@@ -85,7 +81,7 @@ class MissingMetadataPolicyTest {
         val plan = MissingMetadataPolicy.plan(
             "h",
             complete,
-            settingsAsk,
+            settings,
             MetadataOverride(skip = true),
         )
         assertEquals(StampDecision.SKIP, plan.decision)

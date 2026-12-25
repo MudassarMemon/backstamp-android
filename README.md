@@ -8,9 +8,9 @@ Target devices: modern flagship phones such as the Samsung Galaxy S26 Ultra.
 ## What it does
 
 1. **Photos** — Select one or many gallery photos, or take a new photo in-app. Each selected photo has a checkbox so you can leave it in the list without stamping it. Long-press a thumbnail to drag and reorder the batch. Camera capture records live GPS (`LocationManager`) and compass azimuth (`SensorManager` rotation vector, with accelerometer + magnetometer fallback) at shutter time.
-2. **Review & Stamp** — Per-photo live preview with a filmstrip. Date, location, and Photo Title / Label edits update the stamp immediately. Missing date or location is omitted automatically so **Stamp N Photos** never blocks. A top-left Back arrow returns to Photos without losing the selection.
-3. **Stamp Settings** — Live sample preview, date format examples, Location Format (decimal, DMS, city, city + state, city + state + country), compass, missing photo info, text size, 3×3 placement, and stamp style. Persisted with DataStore Preferences.
-4. **Exports** — Completed batches stored locally. **View Batch** opens an in-app viewer with every stamped photo (`1 of N`), Share All / Share Photo / Export PDF, and an option to open one photo in the system Gallery. Stamped copies keep the source format (JPEG, PNG, or WebP) in `Pictures/Retroactive Photo Timestamper`. **Export PDF** writes a photo sheet to `Documents/Retroactive Photo Timestamper`.
+2. **Review & Stamp** — Per-photo live preview with a filmstrip. Date, location, and Photo Title / Label edits update the stamp immediately. If every selected photo has the enabled date and location fields, **Stamp N Photos** starts immediately. If any photo is missing an enabled date or location, a **Go Back** / **Continue** popup appears; Continue stamps all selected photos and leaves missing fields off. A top-left Back arrow returns to Photos without losing the selection.
+3. **Stamp Settings** — Live sample preview, date format examples, Location Format (decimal, DMS, city, city + state, city + state + country), compass, text size, 3×3 placement, and stamp style. Persisted with DataStore Preferences.
+4. **Exports** — Completed batches stored locally. **View Batch** opens an in-app viewer with every stamped photo (`1 of N`), Share All / Share Photo / Export PDF, and an option to open one photo in the system Gallery. **Delete** removes the batch and only the app's stamped copies (and generated PDF), never the original gallery photos. Stamped copies keep the source format (JPEG, PNG, or WebP) in `Pictures/Retroactive Photo Timestamper`. **Export PDF** writes a photo sheet to `Documents/Retroactive Photo Timestamper`.
 
 ## Privacy and storage
 
@@ -81,6 +81,7 @@ Unit tests cover:
 - Offline city lookup, all 5 Location Format outputs, and ocean fallback
 - Compass cardinal conversion, wraparound, and invalid guards
 - Checkbox selection without deletion, drag reorder, auto-omit stamping, and compass absence never counting as missing info
+- Missing-info confirmation trigger and batch deletion, including already-missing exported files
 - Date format labels that show human examples with no pattern tokens
 - Stamping engine output, upright orientation, stamp pixels, format preservation, and untouched originals
 - PDF photo-sheet generation

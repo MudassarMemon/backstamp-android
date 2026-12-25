@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
@@ -64,8 +65,10 @@ fun BatchViewerScreen(
     onSharePhoto: (uri: String, mimeType: String) -> Unit,
     onExportPdf: () -> Unit,
     onOpenInGallery: (uri: String, mimeType: String) -> Unit,
+    onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     if (batch == null || batch.photos.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Text("This batch is no longer available.", color = Slate600)
@@ -103,6 +106,13 @@ fun BatchViewerScreen(
                 Icon(
                     imageVector = if (gridMode) Icons.Outlined.ViewCarousel else Icons.Outlined.GridView,
                     contentDescription = if (gridMode) "Swipe photos" else "Show all photos",
+                    tint = Slate900,
+                )
+            }
+            IconButton(onClick = { confirmDelete = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = "Delete batch",
                     tint = Slate900,
                 )
             }
@@ -200,5 +210,15 @@ fun BatchViewerScreen(
                 }
             }
         }
+    }
+    if (confirmDelete) {
+        DeleteBatchDialog(
+            photoCount = batch.photos.size,
+            onCancel = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
+        )
     }
 }

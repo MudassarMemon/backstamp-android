@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.GpsFormat
-import com.retroactive.timestamper.domain.MissingMetadataRule
 import com.retroactive.timestamper.domain.StampCorner
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.StampStyle
@@ -31,7 +30,6 @@ class StampSettingsRepository(private val context: Context) {
             prefs[GPS_FORMAT] = next.gpsFormat.name
             prefs[SHOW_COMPASS] = next.showCompass
             prefs[CUSTOM_LABEL] = next.customLabel
-            prefs[MISSING_RULE] = next.missingRule.name
             prefs[TEXT_SIZE] = next.textSize
             prefs[CORNER] = next.corner.name
             prefs[STYLE] = next.style.name
@@ -48,8 +46,6 @@ class StampSettingsRepository(private val context: Context) {
                 ?: GpsFormat.DECIMAL,
             showCompass = prefs[SHOW_COMPASS] ?: true,
             customLabel = prefs[CUSTOM_LABEL].orEmpty(),
-            missingRule = prefs[MISSING_RULE]?.let { runCatching { MissingMetadataRule.valueOf(it) }.getOrNull() }
-                ?: MissingMetadataRule.OMIT_MISSING,
             textSize = prefs[TEXT_SIZE] ?: 0.5f,
             corner = prefs[CORNER]?.let { runCatching { StampCorner.valueOf(it) }.getOrNull() }
                 ?: StampCorner.BOTTOM_RIGHT,
@@ -65,7 +61,6 @@ class StampSettingsRepository(private val context: Context) {
         private val GPS_FORMAT = stringPreferencesKey("gps_format")
         private val SHOW_COMPASS = booleanPreferencesKey("show_compass")
         private val CUSTOM_LABEL = stringPreferencesKey("custom_label")
-        private val MISSING_RULE = stringPreferencesKey("missing_rule")
         private val TEXT_SIZE = floatPreferencesKey("text_size")
         private val CORNER = stringPreferencesKey("corner")
         private val STYLE = stringPreferencesKey("style")

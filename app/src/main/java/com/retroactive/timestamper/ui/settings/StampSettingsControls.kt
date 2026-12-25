@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import com.retroactive.timestamper.R
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.GpsFormat
-import com.retroactive.timestamper.domain.MissingMetadataRule
 import com.retroactive.timestamper.domain.StampCorner
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.StampStyle
@@ -57,7 +56,6 @@ fun StampSettingsControls(
     var formatDialog by remember { mutableStateOf(false) }
     var locationDialog by remember { mutableStateOf(false) }
     var gpsDialog by remember { mutableStateOf(false) }
-    var missingDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
     var labelDialog by remember { mutableStateOf(false) }
 
@@ -90,12 +88,6 @@ fun StampSettingsControls(
             checked = settings.showCompass,
             onChecked = { onChange { s -> s.copy(showCompass = it) } },
             onClick = { gpsDialog = true },
-        )
-        Hairline()
-        NavRow(
-            title = "Missing Photo Info",
-            subtitle = settings.missingRule.title,
-            onClick = { missingDialog = true },
         )
         Hairline()
         NavRow(
@@ -174,18 +166,6 @@ fun StampSettingsControls(
                 )
             },
             confirmButton = { TextButton(onClick = { gpsDialog = false }) { Text("Done") } },
-        )
-    }
-    if (missingDialog) {
-        ChoiceDialog(
-            title = "Missing Photo Info",
-            options = MissingMetadataRule.entries.map { it to it.title },
-            selected = settings.missingRule,
-            onSelect = { rule ->
-                onChange { s -> s.copy(missingRule = rule) }
-                missingDialog = false
-            },
-            onDismiss = { missingDialog = false },
         )
     }
     if (styleDialog) {

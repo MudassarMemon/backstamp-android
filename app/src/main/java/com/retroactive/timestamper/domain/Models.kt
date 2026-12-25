@@ -39,21 +39,6 @@ enum class GpsFormat {
     fun displayExample(): String = LocationFormatter.displayExample(this)
 }
 
-enum class MissingMetadataRule(val title: String, val subtitle: String) {
-    ASK_MANUAL(
-        "Flag Missing Photo Info",
-        "Show which photos are missing a date or location so you can fill them in.",
-    ),
-    OMIT_MISSING(
-        "Omit Missing Fields",
-        "Stamp whatever photo info is available and leave missing lines off every photo.",
-    ),
-    SKIP_PHOTO(
-        "Skip Photos Missing Date or Location",
-        "Leave photos unstamped when a required date or location is missing.",
-    ),
-}
-
 enum class StampHorizontalAlign { LEFT, CENTER, RIGHT }
 
 enum class StampVerticalAlign { TOP, MIDDLE, BOTTOM }
@@ -92,7 +77,6 @@ data class StampSettings(
     val gpsFormat: GpsFormat = GpsFormat.DECIMAL,
     val showCompass: Boolean = true,
     val customLabel: String = "",
-    val missingRule: MissingMetadataRule = MissingMetadataRule.OMIT_MISSING,
     val textSize: Float = 0.5f,
     val corner: StampCorner = StampCorner.BOTTOM_RIGHT,
     val style: StampStyle = StampStyle.DARK_PILL,

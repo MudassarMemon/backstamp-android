@@ -2,7 +2,6 @@ package com.retroactive.timestamper.domain
 
 enum class StampDecision {
     STAMP,
-    NEEDS_REVIEW,
     SKIP,
 }
 
@@ -35,15 +34,5 @@ object MissingMetadataPolicy {
             missing = missing,
             omitMissing = true,
         )
-    }
-
-    fun unresolvedCount(
-        photos: List<Pair<String, PhotoMetadata>>,
-        settings: StampSettings,
-        overrides: Map<String, MetadataOverride>,
-    ): Int {
-        return photos.count { (id, metadata) ->
-            plan(id, metadata, settings, overrides[id]).missing.isNotEmpty()
-        }
     }
 }

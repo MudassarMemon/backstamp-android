@@ -24,6 +24,9 @@ import com.retroactive.timestamper.domain.PhotoMetadata
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampDecision
 import com.retroactive.timestamper.domain.StampSettings
+import com.retroactive.timestamper.domain.MissingInfoConfirm
+import com.retroactive.timestamper.domain.StampCandidate
+import com.retroactive.timestamper.export.BatchDeleter
 import com.retroactive.timestamper.export.MediaStoreExporter
 import com.retroactive.timestamper.export.PdfPhoto
 import com.retroactive.timestamper.export.PdfSheetExporter
@@ -85,6 +88,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val galleryRepo = GalleryMediaRepository(application)
     private val engine = PhotoStampingEngine()
     private val mediaStore = MediaStoreExporter(application)
+    private val batchDeleter = BatchDeleter(batchRepo, mediaStore::deleteOwnedExport)
     private val pdfExporter = PdfSheetExporter()
 
     private val photos = MutableStateFlow<List<SelectedPhoto>>(emptyList())
@@ -212,12 +216,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         photos.value = photos.value.map { if (it.id == id) it.copy(override = override) else it }
     }
 
-    fun omitMissingAcrossBatch() {
-        photos.value = photos.value.map { photo ->
-            photo.copy(override = photo.override.copy(omitMissing = true, skip = false))
-        }
-    }
-
     fun missingFields(photo: SelectedPhoto, settings: StampSettings = settingsState.value): List<MissingField> {
         val resolved = StampContent.resolve(photo.metadata, photo.override)
         return StampContent.missingFields(settings, resolved)
@@ -226,10 +224,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun planFor(photo: SelectedPhoto, settings: StampSettings = settingsState.value) =
         MissingMetadataPolicy.plan(photo.id, photo.metadata, settings, photo.override, photo.checked)
 
-    fun unresolvedCount(): Int {
-        val settings = settingsState.value
-        return photos.value.count { it.checked && missingFields(it, settings).isNotEmpty() }
-    }
+    fun missingInfoPrompt(settings: StampSettings = settingsState.value) =
+        MissingInfoConfirm.evaluate(
+            photos.value.map { StampCandidate(it.metadata, it.override, it.checked) },
+            settings,
+        )
 
     fun stampBatch(onComplete: (String?) -> Unit) {
         val currentPhotos = photos.value.filter { it.checked }
@@ -363,6 +362,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         getApplication<Application>().startActivity(
             Intent.createChooser(intent, "Share stamped photo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    fun deleteBatch(batchId: String, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { batchDeleter.delete(batchId) }
+            batches.value = batchRepo.load()
+            if (result.removedFromStore) {
+                message.value = UiMessage("Deleted this batch and its stamped copies. Original photos were not changed.")
+                onComplete(true)
+            } else {
+                message.value = UiMessage("That batch is no longer available.", true)
+                onComplete(false)
+            }
+        }
     }
 
     fun sharePdf(batchId: String) {

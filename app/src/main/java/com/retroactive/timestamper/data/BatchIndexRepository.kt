@@ -57,6 +57,16 @@ class BatchIndexRepository(context: Context) {
         save(current)
     }
 
+    @Synchronized
+    fun delete(batchId: String): ExportBatchRecord? {
+        val current = load().toMutableList()
+        val index = current.indexOfFirst { it.id == batchId }
+        if (index < 0) return null
+        val removed = current.removeAt(index)
+        save(current)
+        return removed
+    }
+
     private fun toJson(batch: ExportBatchRecord): JSONObject {
         val photos = JSONArray()
         batch.photos.forEach { photo ->

@@ -250,6 +250,7 @@ class MainActivity : ComponentActivity() {
                                 onShare = viewModel::shareBatch,
                                 onExportPdf = viewModel::exportPdf,
                                 onSharePdf = viewModel::sharePdf,
+                                onDelete = { batchId -> viewModel.deleteBatch(batchId) },
                             )
                         }
                         composable("review") {
@@ -277,6 +278,13 @@ class MainActivity : ComponentActivity() {
                                 onSharePhoto = viewModel::sharePhoto,
                                 onExportPdf = { if (batchId != null) viewModel.exportPdf(batchId) },
                                 onOpenInGallery = viewModel::openPhotoInGallery,
+                                onDelete = {
+                                    if (batchId != null) {
+                                        viewModel.deleteBatch(batchId) { deleted ->
+                                            if (deleted) navController.popBackStack()
+                                        }
+                                    }
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }

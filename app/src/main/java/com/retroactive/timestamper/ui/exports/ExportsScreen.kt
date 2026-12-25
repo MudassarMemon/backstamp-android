@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
@@ -27,6 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +56,9 @@ fun ExportsScreen(
     onShare: (String) -> Unit,
     onExportPdf: (String) -> Unit,
     onSharePdf: (String) -> Unit,
+    onDelete: (String) -> Unit,
 ) {
+    var pendingDelete by remember { mutableStateOf<ExportBatchRecord?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,6 +102,7 @@ fun ExportsScreen(
                         onShare = { onShare(batch.id) },
                         onExportPdf = { onExportPdf(batch.id) },
                         onSharePdf = { onSharePdf(batch.id) },
+                        onDelete = { pendingDelete = batch },
                     )
                 }
                 item {
@@ -108,6 +116,16 @@ fun ExportsScreen(
             }
         }
     }
+    pendingDelete?.let { batch ->
+        DeleteBatchDialog(
+            photoCount = batch.photoCount,
+            onCancel = { pendingDelete = null },
+            onConfirm = {
+                pendingDelete = null
+                onDelete(batch.id)
+            },
+        )
+    }
 }
 
 @Composable
@@ -118,6 +136,7 @@ private fun BatchCard(
     onShare: () -> Unit,
     onExportPdf: () -> Unit,
     onSharePdf: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -166,8 +185,13 @@ private fun BatchCard(
                 }
             }
         }
-        IconButton(onClick = onShare) {
-            Icon(Icons.Outlined.Share, contentDescription = "Share batch", tint = Slate900)
+        Column {
+            IconButton(onClick = onShare) {
+                Icon(Icons.Outlined.Share, contentDescription = "Share batch", tint = Slate900)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete batch", tint = Slate900)
+            }
         }
     }
 }

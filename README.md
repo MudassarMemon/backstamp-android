@@ -9,7 +9,7 @@ Target devices: modern flagship phones such as the Samsung Galaxy S26 Ultra.
 
 1. **Photos** — Select one or many gallery photos, or take a new photo in-app. Camera capture records live GPS (`LocationManager`) and compass azimuth (`SensorManager` rotation vector, with accelerometer + magnetometer fallback) at shutter time.
 2. **Review & Stamp** — Per-photo live preview with a filmstrip, a missing-EXIF review queue, inline metadata overrides, and the same stamp settings used on Tab 2.
-3. **Stamp Settings** — Live sample preview, date/GPS/compass formats, missing-metadata policy, text size, 2×2 corner placement, and stamp style. Persisted with DataStore Preferences.
+3. **Stamp Settings** — Live sample preview, date/GPS/compass formats, optional timezone, missing-metadata policy, text size, 3×3 placement, and stamp style. Persisted with DataStore Preferences.
 4. **Exports** — Completed batches stored locally. Primary actions save stamped copies (same format as the source: JPEG, PNG, or WebP) into `Pictures/Retroactive Photo Timestamper` and share them. **Export PDF** is a secondary photo-sheet option written to `Documents/Retroactive Photo Timestamper`.
 
 ## Privacy and storage
@@ -17,7 +17,7 @@ Target devices: modern flagship phones such as the Samsung Galaxy S26 Ultra.
 - No `INTERNET` or `ACCESS_NETWORK_STATE` permission.
 - No ads, accounts, trackers, watermarks, or cloud backends.
 - Stamped images are **new copies**. Source photos stay byte-for-byte unchanged.
-- On Android 10+, the app requests `ACCESS_MEDIA_LOCATION` and opens gallery URIs with `MediaStore.setRequireOriginal()` so scoped storage does not silently strip GPS EXIF. If that permission is denied or unavailable, import falls back to the redacted URI and flags missing GPS for review.
+- Gallery selection uses an in-app MediaStore picker (`READ_MEDIA_IMAGES`, plus `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+) so photos keep real `content://media/external/images/media/...` URIs. On Android 10+, the app requests `ACCESS_MEDIA_LOCATION` and opens those URIs with `MediaStore.setRequireOriginal()`. System Photo Picker URIs are avoided because they redact GPS. If media access is denied, the app falls back to `ACTION_OPEN_DOCUMENT`.
 
 ## Architecture
 

@@ -41,7 +41,12 @@ object StampContent {
         if (settings.showDateTime) {
             val date = resolved.dateTimeOriginal
             if (date != null) {
-                lines += TimestampFormatter.format(date, settings.dateFormat, resolved.offset)
+                lines += TimestampFormatter.format(
+                    date,
+                    settings.dateFormat,
+                    resolved.offset,
+                    settings.showTimezone,
+                )
             } else if (!omitMissing) {
                 lines += "Date missing"
             }

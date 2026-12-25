@@ -47,8 +47,13 @@ object StampCanvasRenderer {
         }
 
         var baseline = box.top + layout.paddingPx + layout.textSizePx * 0.82f
-        val textLeft = box.left + layout.paddingPx
-        for (line in lines) {
+        lines.forEachIndexed { index, line ->
+            val textLeft = StampLayoutCalculator.textOriginX(
+                box = box,
+                lineWidth = widths[index],
+                paddingPx = layout.paddingPx,
+                align = layout.horizontalAlign,
+            )
             canvas.drawText(line, textLeft, baseline, textPaint)
             baseline += layout.textSizePx + layout.lineGapPx
         }

@@ -11,6 +11,8 @@ data class StampLayout(
     val insetPx: Float,
     val cornerRadiusPx: Float,
     val corner: StampCorner,
+    val horizontalAlign: StampHorizontalAlign,
+    val verticalAlign: StampVerticalAlign,
 )
 
 data class StampBox(
@@ -44,6 +46,8 @@ object StampLayoutCalculator {
             insetPx = max(12f, min(imageWidth, imageHeight) * 0.028f),
             cornerRadiusPx = textSize * 0.38f,
             corner = settings.corner,
+            horizontalAlign = settings.corner.horizontal,
+            verticalAlign = settings.corner.vertical,
         )
     }
 
@@ -55,25 +59,15 @@ object StampLayoutCalculator {
         layout: StampLayout,
     ): StampBox {
         val inset = layout.insetPx
-        val left: Float
-        val top: Float
-        when (layout.corner) {
-            StampCorner.TOP_LEFT -> {
-                left = inset
-                top = inset
-            }
-            StampCorner.TOP_RIGHT -> {
-                left = imageWidth - inset - boxWidth
-                top = inset
-            }
-            StampCorner.BOTTOM_LEFT -> {
-                left = inset
-                top = imageHeight - inset - boxHeight
-            }
-            StampCorner.BOTTOM_RIGHT -> {
-                left = imageWidth - inset - boxWidth
-                top = imageHeight - inset - boxHeight
-            }
+        val left = when (layout.horizontalAlign) {
+            StampHorizontalAlign.LEFT -> inset
+            StampHorizontalAlign.CENTER -> (imageWidth - boxWidth) / 2f
+            StampHorizontalAlign.RIGHT -> imageWidth - inset - boxWidth
+        }
+        val top = when (layout.verticalAlign) {
+            StampVerticalAlign.TOP -> inset
+            StampVerticalAlign.MIDDLE -> (imageHeight - boxHeight) / 2f
+            StampVerticalAlign.BOTTOM -> imageHeight - inset - boxHeight
         }
         return StampBox(
             left = left.coerceAtLeast(0f),
@@ -116,4 +110,17 @@ object StampLayoutCalculator {
     fun snapLabel(slider: Float): String = nearestStep(slider).label
 
     fun roundPx(value: Float): Int = value.roundToInt()
+
+    fun textOriginX(
+        box: StampBox,
+        lineWidth: Float,
+        paddingPx: Float,
+        align: StampHorizontalAlign,
+    ): Float {
+        return when (align) {
+            StampHorizontalAlign.LEFT -> box.left + paddingPx
+            StampHorizontalAlign.CENTER -> box.left + (box.width - lineWidth) / 2f
+            StampHorizontalAlign.RIGHT -> box.right - paddingPx - lineWidth
+        }
+    }
 }

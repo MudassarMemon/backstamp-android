@@ -7,25 +7,51 @@ import java.util.Locale
 
 object TimestampFormatter {
     private val iso = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
-    private val us = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a", Locale.US)
-    private val medium = DateTimeFormatter.ofPattern("MMM dd, yyyy • h:mm a", Locale.US)
+    private val us = DateTimeFormatter.ofPattern("MM/dd/yyyy h:mm a", Locale.US)
+    private val medium = DateTimeFormatter.ofPattern("MMM d, yyyy • h:mm a", Locale.US)
+    private val monthName = DateTimeFormatter.ofPattern("MMMM", Locale.US)
+    private val time12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
     fun format(
         dateTime: LocalDateTime,
         preset: DateFormatPreset,
         offset: ZoneOffset? = null,
+        showTimezone: Boolean = false,
     ): String {
         val base = when (preset) {
             DateFormatPreset.ISO -> dateTime.format(iso)
             DateFormatPreset.US -> dateTime.format(us)
             DateFormatPreset.MEDIUM -> dateTime.format(medium)
+            DateFormatPreset.FULL_ORDINAL -> formatOrdinal(dateTime)
         }
-        return if (offset != null) "$base ${formatOffset(offset)}" else base
+        val zone = timezoneLabel(offset, showTimezone) ?: return base
+        return "$base $zone"
+    }
+
+    fun formatOrdinal(dateTime: LocalDateTime): String {
+        val day = dateTime.dayOfMonth
+        return "${dateTime.format(monthName)} $day${ordinalSuffix(day)}, ${dateTime.year} ${dateTime.format(time12)}"
+    }
+
+    fun ordinalSuffix(day: Int): String {
+        val teen = day % 100
+        if (teen in 11..13) return "th"
+        return when (day % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
+    }
+
+    fun timezoneLabel(offset: ZoneOffset?, showTimezone: Boolean): String? {
+        if (!showTimezone || offset == null) return null
+        return formatOffset(offset)
     }
 
     fun formatOffset(offset: ZoneOffset): String {
         val id = offset.id
-        return if (id == "Z") "UTC+00:00" else "UTC$id"
+        return if (id == "Z") "UTC" else id
     }
 
     fun parseExifDateTime(raw: String?): LocalDateTime? {

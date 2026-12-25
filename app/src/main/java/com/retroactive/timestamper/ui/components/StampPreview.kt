@@ -17,10 +17,12 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.retroactive.timestamper.domain.StampCorner
+import com.retroactive.timestamper.domain.StampHorizontalAlign
 import com.retroactive.timestamper.domain.StampLayoutCalculator
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.StampStyle
@@ -45,11 +47,11 @@ fun StampPreview(
             modifier = Modifier.fillMaxSize(),
         )
         if (lines.isNotEmpty()) {
-            val alignment = when (settings.corner) {
-                StampCorner.TOP_LEFT -> Alignment.TopStart
-                StampCorner.TOP_RIGHT -> Alignment.TopEnd
-                StampCorner.BOTTOM_LEFT -> Alignment.BottomStart
-                StampCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
+            val alignment = previewAlignment(settings.corner)
+            val textAlign = when (settings.corner.horizontal) {
+                StampHorizontalAlign.LEFT -> TextAlign.Start
+                StampHorizontalAlign.CENTER -> TextAlign.Center
+                StampHorizontalAlign.RIGHT -> TextAlign.End
             }
             val textSize = StampLayoutCalculator.previewTextSp(settings.textSize)
             val style = when (settings.style) {
@@ -57,17 +59,20 @@ fun StampPreview(
                     color = Color.White,
                     fontSize = textSize.sp,
                     fontWeight = FontWeight.SemiBold,
+                    textAlign = textAlign,
                 )
                 StampStyle.WHITE_SHADOW -> TextStyle(
                     color = Color.White,
                     fontSize = textSize.sp,
                     fontWeight = FontWeight.SemiBold,
+                    textAlign = textAlign,
                     shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
                 )
                 StampStyle.CLASSIC_AMBER -> TextStyle(
                     color = Color(0xFFFFB000),
                     fontSize = textSize.sp,
                     fontWeight = FontWeight.Bold,
+                    textAlign = textAlign,
                     shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
                 )
             }
@@ -85,11 +90,30 @@ fun StampPreview(
                             Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                         },
                     ),
+                horizontalAlignment = when (settings.corner.horizontal) {
+                    StampHorizontalAlign.LEFT -> Alignment.Start
+                    StampHorizontalAlign.CENTER -> Alignment.CenterHorizontally
+                    StampHorizontalAlign.RIGHT -> Alignment.End
+                },
             ) {
                 lines.forEach { line ->
                     Text(text = line, style = style)
                 }
             }
         }
+    }
+}
+
+fun previewAlignment(corner: StampCorner): Alignment {
+    return when (corner) {
+        StampCorner.TOP_LEFT -> Alignment.TopStart
+        StampCorner.TOP_CENTER -> Alignment.TopCenter
+        StampCorner.TOP_RIGHT -> Alignment.TopEnd
+        StampCorner.MIDDLE_LEFT -> Alignment.CenterStart
+        StampCorner.CENTER -> Alignment.Center
+        StampCorner.MIDDLE_RIGHT -> Alignment.CenterEnd
+        StampCorner.BOTTOM_LEFT -> Alignment.BottomStart
+        StampCorner.BOTTOM_CENTER -> Alignment.BottomCenter
+        StampCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
     }
 }

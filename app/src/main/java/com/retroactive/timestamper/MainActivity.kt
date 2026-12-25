@@ -1,13 +1,12 @@
 package com.retroactive.timestamper
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,9 +23,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
@@ -34,10 +37,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.retroactive.timestamper.data.GalleryAccess
+import com.retroactive.timestamper.data.GalleryMediaRepository
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.camera.CameraCaptureScreen
 import com.retroactive.timestamper.ui.components.AppHeader
 import com.retroactive.timestamper.ui.exports.ExportsScreen
+import com.retroactive.timestamper.ui.gallery.GalleryPickerScreen
 import com.retroactive.timestamper.ui.photos.PhotosScreen
 import com.retroactive.timestamper.ui.review.ReviewScreen
 import com.retroactive.timestamper.ui.settings.SettingsScreen
@@ -55,21 +61,39 @@ class MainActivity : ComponentActivity() {
             TimestamperTheme {
                 val navController = rememberNavController()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val galleryPhotos by viewModel.galleryPhotoState.collectAsStateWithLifecycle()
+                val galleryAccess by viewModel.galleryAccessState.collectAsStateWithLifecycle()
+                val mediaLocationGranted by viewModel.mediaLocationState.collectAsStateWithLifecycle()
                 val snackbar = remember { SnackbarHostState() }
                 val backStack by navController.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route ?: "photos"
                 val showChrome = route in setOf("photos", "settings", "exports")
+                var showPermissionRationale by remember { mutableStateOf(false) }
 
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions(),
-                ) { }
-
-                val picker = rememberLauncherForActivityResult(
-                    ActivityResultContracts.PickMultipleVisualMedia(50),
+                val documentPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenMultipleDocuments(),
                 ) { uris ->
-                    if (uris.isNotEmpty()) {
-                        requestMediaLocation(permissionLauncher)
-                        viewModel.importUris(uris)
+                    uris.forEach { uri ->
+                        try {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        } catch (_: Exception) {
+                        }
+                    }
+                    if (uris.isNotEmpty()) viewModel.importUris(uris)
+                }
+
+                val galleryPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions(),
+                ) {
+                    viewModel.refreshGallery()
+                    val access = GalleryMediaRepository(this).access()
+                    if (access != GalleryAccess.NONE) {
+                        navController.navigate("gallery") { launchSingleTop = true }
+                    } else {
+                        documentPicker.launch(arrayOf("image/*"))
                     }
                 }
 
@@ -88,13 +112,43 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                if (showPermissionRationale) {
+                    AlertDialog(
+                        onDismissRequest = { showPermissionRationale = false },
+                        title = { Text("Photo and location access") },
+                        text = {
+                            Text(
+                                "Retroactive Photo Timestamper needs photo access to list your gallery, " +
+                                    "and media location access so GPS coordinates stored in each photo can be read offline. " +
+                                    "Original photos are never changed. If you decline, you can still browse files, but GPS may be hidden.",
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showPermissionRationale = false
+                                    galleryPermissionLauncher.launch(GalleryMediaRepository.requiredPermissions())
+                                },
+                            ) { Text("Continue") }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    showPermissionRationale = false
+                                    documentPicker.launch(arrayOf("image/*"))
+                                },
+                            ) { Text("Browse files") }
+                        },
+                    )
+                }
+
                 Scaffold(
                     containerColor = Canvas,
                     snackbarHost = { SnackbarHost(snackbar) },
                     topBar = {
-                        if (showChrome || route == "review") {
+                        if (showChrome || route == "review" || route == "gallery") {
                             AppHeader(
-                                onBack = if (route == "review") {
+                                onBack = if (route == "review" || route == "gallery") {
                                     { navController.popBackStack() }
                                 } else {
                                     null
@@ -140,8 +194,14 @@ class MainActivity : ComponentActivity() {
                                 photos = state.photos,
                                 viewModel = viewModel,
                                 onSelectPhotos = {
-                                    requestMediaLocation(permissionLauncher)
-                                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    val access = GalleryMediaRepository(this@MainActivity).access()
+                                    val locationOk = GalleryMediaRepository(this@MainActivity).hasMediaLocationAccess()
+                                    if (access == GalleryAccess.NONE || !locationOk) {
+                                        showPermissionRationale = true
+                                    } else {
+                                        viewModel.refreshGallery()
+                                        navController.navigate("gallery")
+                                    }
                                 },
                                 onTakePhoto = {
                                     val needed = mutableListOf(
@@ -152,6 +212,23 @@ class MainActivity : ComponentActivity() {
                                     cameraPermissionLauncher.launch(needed.toTypedArray())
                                 },
                                 onNext = { navController.navigate("review") },
+                            )
+                        }
+                        composable("gallery") {
+                            LaunchedEffect(Unit) { viewModel.refreshGallery() }
+                            GalleryPickerScreen(
+                                photos = galleryPhotos,
+                                access = galleryAccess,
+                                hasMediaLocation = mediaLocationGranted,
+                                onConfirm = { selected ->
+                                    viewModel.importGalleryPhotos(selected)
+                                    navController.popBackStack()
+                                },
+                                onRequestMorePhotos = {
+                                    galleryPermissionLauncher.launch(GalleryMediaRepository.requiredPermissions())
+                                },
+                                onOpenDocuments = { documentPicker.launch(arrayOf("image/*")) },
+                                onBack = { navController.popBackStack() },
                             )
                         }
                         composable("settings") {
@@ -199,28 +276,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun requestMediaLocation(
-        launcher: androidx.activity.result.ActivityResultLauncher<Array<String>>,
-    ) {
-        val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 29 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions += Manifest.permission.ACCESS_MEDIA_LOCATION
-        }
-        if (Build.VERSION.SDK_INT <= 32 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        if (Build.VERSION.SDK_INT <= 28 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
-        }
-        if (permissions.isNotEmpty()) launcher.launch(permissions.toTypedArray())
     }
 }
 

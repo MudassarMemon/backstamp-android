@@ -182,7 +182,7 @@ private fun PhotoThumb(
                 missing.size > 1 -> "Missing EXIF"
                 missing.contains(MissingField.GPS) -> "No GPS"
                 missing.contains(MissingField.DATE) -> "No Date"
-                else -> "No Heading"
+                else -> "No Compass"
             }
             AmberChip(
                 text = label,

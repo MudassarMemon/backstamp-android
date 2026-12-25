@@ -23,6 +23,7 @@ class StampSettingsRepository(private val context: Context) {
             showDateTime = prefs[SHOW_DATE] ?: true,
             dateFormat = prefs[DATE_FORMAT]?.let { runCatching { DateFormatPreset.valueOf(it) }.getOrNull() }
                 ?: DateFormatPreset.ISO,
+            showTimezone = prefs[SHOW_TIMEZONE] ?: false,
             showGps = prefs[SHOW_GPS] ?: true,
             gpsFormat = prefs[GPS_FORMAT]?.let { runCatching { GpsFormat.valueOf(it) }.getOrNull() }
                 ?: GpsFormat.DECIMAL,
@@ -44,6 +45,7 @@ class StampSettingsRepository(private val context: Context) {
                 showDateTime = prefs[SHOW_DATE] ?: true,
                 dateFormat = prefs[DATE_FORMAT]?.let { runCatching { DateFormatPreset.valueOf(it) }.getOrNull() }
                     ?: DateFormatPreset.ISO,
+                showTimezone = prefs[SHOW_TIMEZONE] ?: false,
                 showGps = prefs[SHOW_GPS] ?: true,
                 gpsFormat = prefs[GPS_FORMAT]?.let { runCatching { GpsFormat.valueOf(it) }.getOrNull() }
                     ?: GpsFormat.DECIMAL,
@@ -60,6 +62,7 @@ class StampSettingsRepository(private val context: Context) {
             val next = transform(current)
             prefs[SHOW_DATE] = next.showDateTime
             prefs[DATE_FORMAT] = next.dateFormat.name
+            prefs[SHOW_TIMEZONE] = next.showTimezone
             prefs[SHOW_GPS] = next.showGps
             prefs[GPS_FORMAT] = next.gpsFormat.name
             prefs[SHOW_COMPASS] = next.showCompass
@@ -74,6 +77,7 @@ class StampSettingsRepository(private val context: Context) {
     companion object {
         private val SHOW_DATE = booleanPreferencesKey("show_date")
         private val DATE_FORMAT = stringPreferencesKey("date_format")
+        private val SHOW_TIMEZONE = booleanPreferencesKey("show_timezone")
         private val SHOW_GPS = booleanPreferencesKey("show_gps")
         private val GPS_FORMAT = stringPreferencesKey("gps_format")
         private val SHOW_COMPASS = booleanPreferencesKey("show_compass")

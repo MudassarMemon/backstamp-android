@@ -89,6 +89,39 @@ class PhotoStampingEngineTest {
     }
 
     @Test
+    fun allNinePlacementsDrawStampInk() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        StampCorner.entries.forEach { corner ->
+            val input = File(context.cacheDir, "place_${corner.name}.jpg")
+            val bitmap = android.graphics.Bitmap.createBitmap(400, 300, android.graphics.Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.rgb(230, 230, 230))
+            FileOutputStream(input).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+            bitmap.recycle()
+            val output = File(context.cacheDir, "place_${corner.name}_stamped.jpg")
+            engine.stamp(
+                inputFile = input,
+                outputFile = output,
+                settings = StampSettings(
+                    showGps = false,
+                    showCompass = false,
+                    corner = corner,
+                    style = com.retroactive.timestamper.domain.StampStyle.DARK_PILL,
+                ),
+                resolved = StampContent.resolve(
+                    PhotoMetadata(dateTimeOriginal = LocalDateTime.of(2026, 1, 1, 17, 5)),
+                    null,
+                ),
+                omitMissing = true,
+                format = ImageFormat.JPEG,
+                sourceMetadata = PhotoMetadata(orientation = 1),
+            )
+            val stamped = BitmapFactory.decodeFile(output.absolutePath)
+            assertTrue("$corner should draw stamp ink", regionHasStampInk(stamped, corner))
+            stamped.recycle()
+        }
+    }
+
+    @Test
     fun preservesPngFormat() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val png = File(context.cacheDir, "source.png")
@@ -115,21 +148,24 @@ class PhotoStampingEngineTest {
     }
 
     private fun cornerHasStampInk(bitmap: android.graphics.Bitmap, corner: StampCorner): Boolean {
-        val x = if (corner == StampCorner.BOTTOM_RIGHT || corner == StampCorner.TOP_RIGHT) {
-            bitmap.width - 12
-        } else {
-            12
+        return regionHasStampInk(bitmap, corner)
+    }
+
+    private fun regionHasStampInk(bitmap: android.graphics.Bitmap, corner: StampCorner): Boolean {
+        val x = when (corner.horizontal) {
+            com.retroactive.timestamper.domain.StampHorizontalAlign.LEFT -> 18
+            com.retroactive.timestamper.domain.StampHorizontalAlign.CENTER -> bitmap.width / 2
+            com.retroactive.timestamper.domain.StampHorizontalAlign.RIGHT -> bitmap.width - 18
         }
-        val y = if (corner == StampCorner.BOTTOM_RIGHT || corner == StampCorner.BOTTOM_LEFT) {
-            bitmap.height - 12
-        } else {
-            12
+        val y = when (corner.vertical) {
+            com.retroactive.timestamper.domain.StampVerticalAlign.TOP -> 18
+            com.retroactive.timestamper.domain.StampVerticalAlign.MIDDLE -> bitmap.height / 2
+            com.retroactive.timestamper.domain.StampVerticalAlign.BOTTOM -> bitmap.height - 18
         }
-        val pixel = bitmap.getPixel(x, y)
+        val pixel = bitmap.getPixel(x.coerceIn(0, bitmap.width - 1), y.coerceIn(0, bitmap.height - 1))
         val r = android.graphics.Color.red(pixel)
         val g = android.graphics.Color.green(pixel)
         val b = android.graphics.Color.blue(pixel)
-        // Dark pill or high-contrast stamp should darken the corner relative to a bright photo.
         return (r + g + b) < 720
     }
 

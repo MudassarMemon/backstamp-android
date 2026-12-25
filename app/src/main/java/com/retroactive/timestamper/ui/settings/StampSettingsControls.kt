@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.retroactive.timestamper.R
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.GpsFormat
 import com.retroactive.timestamper.domain.MissingMetadataRule
@@ -43,6 +44,7 @@ import com.retroactive.timestamper.domain.StampCorner
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.StampStyle
 import com.retroactive.timestamper.ui.components.Hairline
+import com.retroactive.timestamper.ui.components.StampPreview
 import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Cobalt
 import com.retroactive.timestamper.ui.theme.Slate600
@@ -72,6 +74,13 @@ fun StampSettingsControls(
             checked = settings.showDateTime,
             onChecked = { onChange { s -> s.copy(showDateTime = it) } },
             onClick = { formatDialog = true },
+        )
+        Hairline()
+        ToggleRow(
+            title = "Show Timezone",
+            subtitle = "Append OffsetTimeOriginal only when the photo actually has one",
+            checked = settings.showTimezone,
+            onChecked = { onChange { s -> s.copy(showTimezone = it) } },
         )
         Hairline()
         ToggleRow(
@@ -123,7 +132,7 @@ fun StampSettingsControls(
             Text("Placement", color = Slate900, fontWeight = FontWeight.SemiBold)
             Text("Choose stamp position", color = Slate600, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))
-            CornerPicker(selected = settings.corner) { corner ->
+            PlacementGrid(selected = settings.corner) { corner ->
                 onChange { s -> s.copy(corner = corner) }
             }
         }
@@ -170,7 +179,7 @@ fun StampSettingsControls(
                     }
                     ToggleRow(
                         title = "Compass Heading",
-                        subtitle = "GPSImgDirection as NE 42°",
+                        subtitle = "Captured automatically by the in-app camera. Many stock phone cameras do not record compass direction in EXIF.",
                         checked = settings.showCompass,
                         onChecked = { onChange { s -> s.copy(showCompass = it) } },
                     )
@@ -192,15 +201,49 @@ fun StampSettingsControls(
         )
     }
     if (styleDialog) {
-        ChoiceDialog(
-            title = "Stamp style",
-            options = StampStyle.entries.map { it to it.label },
-            selected = settings.style,
-            onSelect = { style ->
-                onChange { s -> s.copy(style = style) }
-                styleDialog = false
+        AlertDialog(
+            onDismissRequest = { styleDialog = false },
+            title = { Text("Stamp style") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StampStyle.entries.forEach { style ->
+                        val selected = settings.style == style
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) Cobalt else Border,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                                .clickable {
+                                    onChange { s -> s.copy(style = style) }
+                                    styleDialog = false
+                                }
+                                .padding(8.dp),
+                        ) {
+                            StampPreview(
+                                model = R.drawable.sample_house,
+                                lines = listOf("2026-01-01 17:05", "NE 42°"),
+                                settings = settings.copy(style = style, corner = StampCorner.BOTTOM_RIGHT),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(92.dp),
+                                contentDescription = style.label,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = style.label,
+                                color = if (selected) Cobalt else Slate900,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
             },
-            onDismiss = { styleDialog = false },
+            confirmButton = { TextButton(onClick = { styleDialog = false }) { Text("Close") } },
         )
     }
     if (labelDialog) {
@@ -272,15 +315,23 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CornerPicker(selected: StampCorner, onSelect: (StampCorner) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CornerCell(selected == StampCorner.TOP_LEFT) { onSelect(StampCorner.TOP_LEFT) }
-            CornerCell(selected == StampCorner.TOP_RIGHT) { onSelect(StampCorner.TOP_RIGHT) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CornerCell(selected == StampCorner.BOTTOM_LEFT) { onSelect(StampCorner.BOTTOM_LEFT) }
-            CornerCell(selected == StampCorner.BOTTOM_RIGHT) { onSelect(StampCorner.BOTTOM_RIGHT) }
+private fun PlacementGrid(selected: StampCorner, onSelect: (StampCorner) -> Unit) {
+    val rows = listOf(
+        listOf(StampCorner.TOP_LEFT, StampCorner.TOP_CENTER, StampCorner.TOP_RIGHT),
+        listOf(StampCorner.MIDDLE_LEFT, StampCorner.CENTER, StampCorner.MIDDLE_RIGHT),
+        listOf(StampCorner.BOTTOM_LEFT, StampCorner.BOTTOM_CENTER, StampCorner.BOTTOM_RIGHT),
+    )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { corner ->
+                    CornerCell(selected == corner) { onSelect(corner) }
+                }
+            }
         }
     }
 }

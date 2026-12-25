@@ -4,9 +4,10 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 enum class DateFormatPreset(val label: String, val patternHint: String) {
-    ISO("YYYY-MM-DD HH:mm", "2026-12-25 14:55"),
-    US("MM/DD/YYYY hh:mm a", "12/25/2026 02:55 PM"),
-    MEDIUM("MMM dd, yyyy • h:mm a", "Dec 25, 2026 • 2:55 PM"),
+    ISO("YYYY-MM-DD HH:mm", "2026-01-01 17:05"),
+    US("MM/DD/YYYY h:mm a", "01/01/2026 5:05 PM"),
+    MEDIUM("MMM d, yyyy • h:mm a", "Jan 1, 2026 • 5:05 PM"),
+    FULL_ORDINAL("MMMM d, yyyy h:mm a", "January 1st, 2026 5:05 PM"),
 }
 
 enum class GpsFormat(val label: String) {
@@ -29,11 +30,23 @@ enum class MissingMetadataRule(val title: String, val subtitle: String) {
     ),
 }
 
-enum class StampCorner {
-    TOP_LEFT,
-    TOP_RIGHT,
-    BOTTOM_LEFT,
-    BOTTOM_RIGHT,
+enum class StampHorizontalAlign { LEFT, CENTER, RIGHT }
+
+enum class StampVerticalAlign { TOP, MIDDLE, BOTTOM }
+
+enum class StampCorner(
+    val horizontal: StampHorizontalAlign,
+    val vertical: StampVerticalAlign,
+) {
+    TOP_LEFT(StampHorizontalAlign.LEFT, StampVerticalAlign.TOP),
+    TOP_CENTER(StampHorizontalAlign.CENTER, StampVerticalAlign.TOP),
+    TOP_RIGHT(StampHorizontalAlign.RIGHT, StampVerticalAlign.TOP),
+    MIDDLE_LEFT(StampHorizontalAlign.LEFT, StampVerticalAlign.MIDDLE),
+    CENTER(StampHorizontalAlign.CENTER, StampVerticalAlign.MIDDLE),
+    MIDDLE_RIGHT(StampHorizontalAlign.RIGHT, StampVerticalAlign.MIDDLE),
+    BOTTOM_LEFT(StampHorizontalAlign.LEFT, StampVerticalAlign.BOTTOM),
+    BOTTOM_CENTER(StampHorizontalAlign.CENTER, StampVerticalAlign.BOTTOM),
+    BOTTOM_RIGHT(StampHorizontalAlign.RIGHT, StampVerticalAlign.BOTTOM),
 }
 
 enum class StampStyle(val label: String) {
@@ -51,6 +64,7 @@ enum class TextSizeStep(val label: String, val slider: Float) {
 data class StampSettings(
     val showDateTime: Boolean = true,
     val dateFormat: DateFormatPreset = DateFormatPreset.ISO,
+    val showTimezone: Boolean = false,
     val showGps: Boolean = true,
     val gpsFormat: GpsFormat = GpsFormat.DECIMAL,
     val showCompass: Boolean = true,

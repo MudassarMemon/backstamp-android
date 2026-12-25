@@ -10,6 +10,9 @@ import com.retroactive.timestamper.capture.CapturedPhotoWriter
 import com.retroactive.timestamper.data.BatchIndexRepository
 import com.retroactive.timestamper.data.ExportBatchRecord
 import com.retroactive.timestamper.data.ExportPhotoRecord
+import com.retroactive.timestamper.data.GalleryAccess
+import com.retroactive.timestamper.data.GalleryMediaRepository
+import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.data.ImportedPhoto
 import com.retroactive.timestamper.data.PhotoImportRepository
 import com.retroactive.timestamper.data.StampSettingsRepository
@@ -28,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -73,6 +77,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepo = StampSettingsRepository(application)
     private val batchRepo = BatchIndexRepository(application)
     private val importer = PhotoImportRepository(application)
+    private val galleryRepo = GalleryMediaRepository(application)
     private val engine = PhotoStampingEngine()
     private val mediaStore = MediaStoreExporter(application)
     private val pdfExporter = PdfSheetExporter()
@@ -84,6 +89,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val reviewIndex = MutableStateFlow(0)
     private val showMissingOnly = MutableStateFlow(false)
     private val settingsState = MutableStateFlow(StampSettings())
+    private val galleryPhotos = MutableStateFlow<List<GalleryPhoto>>(emptyList())
+    private val galleryAccess = MutableStateFlow(GalleryAccess.NONE)
+    private val mediaLocationGranted = MutableStateFlow(false)
+
+    val galleryPhotoState: StateFlow<List<GalleryPhoto>> = galleryPhotos.asStateFlow()
+    val galleryAccessState: StateFlow<GalleryAccess> = galleryAccess.asStateFlow()
+    val mediaLocationState: StateFlow<Boolean> = mediaLocationGranted.asStateFlow()
 
     val uiState: StateFlow<AppUiState> = combine(
         photos,
@@ -117,6 +129,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSettings(transform: (StampSettings) -> StampSettings) {
         viewModelScope.launch { settingsRepo.update(transform) }
+    }
+
+    fun refreshGallery() {
+        viewModelScope.launch {
+            galleryAccess.value = galleryRepo.access()
+            mediaLocationGranted.value = galleryRepo.hasMediaLocationAccess()
+            galleryPhotos.value = withContext(Dispatchers.IO) { galleryRepo.loadPhotos() }
+        }
+    }
+
+    fun importGalleryPhotos(selected: List<GalleryPhoto>) {
+        importUris(selected.map { it.uri })
     }
 
     fun importUris(uris: List<Uri>) {

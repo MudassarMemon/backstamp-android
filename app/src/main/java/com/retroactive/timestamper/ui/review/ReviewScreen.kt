@@ -150,7 +150,7 @@ fun ReviewScreen(
                     when (field) {
                         MissingField.DATE -> "No Date"
                         MissingField.GPS -> "No GPS"
-                        MissingField.COMPASS -> "No Heading"
+                        MissingField.COMPASS -> "No Compass"
                     },
                 )
             }

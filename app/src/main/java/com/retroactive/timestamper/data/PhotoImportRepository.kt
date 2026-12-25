@@ -2,8 +2,6 @@ package com.retroactive.timestamper.data
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.retroactive.timestamper.domain.ExifMetadataParser
 import com.retroactive.timestamper.domain.ImageFormat
@@ -31,20 +29,23 @@ class PhotoImportRepository(
         val format = ImageFormat.fromMimeOrName(mime, displayName)
         val id = UUID.randomUUID().toString()
         val cacheFile = File(cacheDir(), "$id.${format.extension}")
-        val originalUri = requireOriginalUri(uri)
-        val usedOriginal = copyUri(originalUri, cacheFile) || copyUri(uri, cacheFile)
+        val mediaUri = MediaUriResolver.resolveToMediaStoreUri(context, uri)
+        val originalUri = MediaUriResolver.requireOriginalIfSupported(mediaUri)
+        val usedOriginal = copyUri(originalUri, cacheFile) ||
+            copyUri(mediaUri, cacheFile) ||
+            copyUri(uri, cacheFile)
         if (!usedOriginal && !cacheFile.exists()) {
             error("Unable to read $displayName")
         }
         val metadata = parser.parse(cacheFile, format.mimeType).copy(mimeType = format.mimeType)
         return ImportedPhoto(
             id = id,
-            sourceUri = uri,
+            sourceUri = mediaUri,
             cacheFile = cacheFile,
             displayName = displayName,
             format = format,
             metadata = metadata,
-            usedOriginalBytes = originalUri != uri,
+            usedOriginalBytes = originalUri != mediaUri || MediaUriResolver.isMediaStoreImageUri(mediaUri),
         )
     }
 
@@ -78,12 +79,7 @@ class PhotoImportRepository(
     }
 
     fun requireOriginalUri(uri: Uri): Uri {
-        if (Build.VERSION.SDK_INT < 29) return uri
-        return try {
-            MediaStore.setRequireOriginal(uri)
-        } catch (_: Exception) {
-            uri
-        }
+        return MediaUriResolver.readableOriginalUri(context, uri)
     }
 
     private fun copyUri(uri: Uri, dest: File): Boolean {

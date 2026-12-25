@@ -31,7 +31,7 @@ fun SettingsScreen(
 ) {
     val sample = PhotoMetadata(
         dateTimeOriginal = LocalDateTime.of(2026, 12, 25, 14, 55),
-        offset = null,
+        offset = java.time.ZoneOffset.of("-05:00"),
         latitude = 40.8257,
         longitude = -73.6982,
         compassDegrees = 42.0,

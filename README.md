@@ -1,16 +1,16 @@
 # Retroactive Photo Timestamper
 
-Standalone, 100% offline Android app for batch-stamping capture date/time, GPS coordinates, and compass heading onto copies of photos. Original gallery files are never modified, overwritten, or deleted.
+Standalone, 100% offline Android app for batch-stamping capture date/time, location, and compass heading onto copies of photos. Original gallery files are never modified, overwritten, or deleted.
 
 Target devices: modern flagship phones such as the Samsung Galaxy S26 Ultra.  
 `minSdk 26` · `targetSdk 35` · Jetpack Compose · Material 3
 
 ## What it does
 
-1. **Photos** — Select one or many gallery photos, or take a new photo in-app. Camera capture records live GPS (`LocationManager`) and compass azimuth (`SensorManager` rotation vector, with accelerometer + magnetometer fallback) at shutter time.
-2. **Review & Stamp** — Per-photo live preview with a filmstrip, a missing-EXIF review queue, inline metadata overrides, and the same stamp settings used on Tab 2.
-3. **Stamp Settings** — Live sample preview, date/GPS/compass formats, optional timezone, missing-metadata policy, text size, 3×3 placement, and stamp style. Persisted with DataStore Preferences.
-4. **Exports** — Completed batches stored locally. Primary actions save stamped copies (same format as the source: JPEG, PNG, or WebP) into `Pictures/Retroactive Photo Timestamper` and share them. **Export PDF** is a secondary photo-sheet option written to `Documents/Retroactive Photo Timestamper`.
+1. **Photos** — Select one or many gallery photos, or take a new photo in-app. Each selected photo has a checkbox so you can leave it in the list without stamping it. Long-press a thumbnail to drag and reorder the batch. Camera capture records live GPS (`LocationManager`) and compass azimuth (`SensorManager` rotation vector, with accelerometer + magnetometer fallback) at shutter time.
+2. **Review & Stamp** — Per-photo live preview with a filmstrip. Date, location, and Photo Title / Label edits update the stamp immediately. Missing date or location is omitted automatically so **Stamp N Photos** never blocks. A top-left Back arrow returns to Photos without losing the selection.
+3. **Stamp Settings** — Live sample preview, date format examples, Location Format (decimal, DMS, city, city + state, city + state + country), compass, missing photo info, text size, 3×3 placement, and stamp style. Persisted with DataStore Preferences.
+4. **Exports** — Completed batches stored locally. **View Batch** opens an in-app viewer with every stamped photo (`1 of N`), Share All / Share Photo / Export PDF, and an option to open one photo in the system Gallery. Stamped copies keep the source format (JPEG, PNG, or WebP) in `Pictures/Retroactive Photo Timestamper`. **Export PDF** writes a photo sheet to `Documents/Retroactive Photo Timestamper`.
 
 ## Privacy and storage
 
@@ -18,25 +18,30 @@ Target devices: modern flagship phones such as the Samsung Galaxy S26 Ultra.
 - No ads, accounts, trackers, watermarks, or cloud backends.
 - Stamped images are **new copies**. Source photos stay byte-for-byte unchanged.
 - Gallery selection uses an in-app MediaStore picker (`READ_MEDIA_IMAGES`, plus `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+) so photos keep real `content://media/external/images/media/...` URIs. On Android 10+, the app requests `ACCESS_MEDIA_LOCATION` and opens those URIs with `MediaStore.setRequireOriginal()`. System Photo Picker URIs are avoided because they redact GPS. If media access is denied, the app falls back to `ACTION_OPEN_DOCUMENT`.
+- City / state / country stamps use a bundled GeoNames dataset and never leave the device. If a coordinate is more than 100 km from the nearest listed city, the stamp falls back to decimal coordinates.
+
+## Offline city data
+
+City lookup uses GeoNames `cities15000`, `admin1CodesASCII`, and `countryInfo`, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames (https://www.geonames.org). The compact gzipped table ships in `app/src/main/assets/world_cities.bin`.
 
 ## Architecture
 
 ```
 app/src/main/java/com/retroactive/timestamper/
-  domain/          Pure metadata, formatting, layout, orientation, missing-field policy
+  domain/          Pure metadata, formatting, layout, orientation, missing-field policy, offline city lookup
   imaging/         OOM-safe decode, EXIF orientation normalize, Canvas stamp burn-in
   export/          MediaStore copies + offline PdfDocument photo sheets
   data/            DataStore settings, JSON batch index, gallery import
   capture/         Live GPS + compass telemetry and capture EXIF write
-  ui/              Compose screens for the 3-tab shell and review/camera flows
+  ui/              Compose screens for the 3-tab shell, review/camera flows, and batch viewer
 ```
 
 Key domain types:
 
 - `ExifMetadataParser` — date, offset, GPS, `GPSImgDirection`, orientation
-- `GpsFormatter` / `CompassFormatter` / `TimestampFormatter`
+- `GpsFormatter` / `LocationFormatter` / `OfflineCityGeocoder` / `CompassFormatter` / `TimestampFormatter`
 - `StampLayoutCalculator` — text size scaled to image resolution
-- `MissingMetadataPolicy` — `ASK_MANUAL`, `OMIT_MISSING`, `SKIP_PHOTO`
+- `MissingMetadataPolicy` — stamping always proceeds and omits missing date/location
 - `OrientationTransform` — all 8 EXIF orientations, applied **before** the stamp
 - `PhotoStampingEngine` — sequential full-resolution processing with a heap-aware downsample guard only when the device would OOM
 
@@ -64,7 +69,7 @@ adb devices
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On first launch, grant photo/media-location access so GPS EXIF can be read from gallery files. Camera capture also needs camera and location permission.
+On first launch, grant photo/media-location access so location stored in gallery files can be read. Camera capture also needs camera and location permission.
 
 ## Tests
 
@@ -73,8 +78,10 @@ Unit tests cover:
 - EXIF parsing for full, partial, and stripped metadata
 - All 8 EXIF orientation transforms
 - GPS formatting in all four hemispheres (decimal and DMS)
+- Offline city lookup, all 5 Location Format outputs, and ocean fallback
 - Compass cardinal conversion, wraparound, and invalid guards
-- Missing-metadata policy and manual overrides
+- Checkbox selection without deletion, drag reorder, auto-omit stamping, and compass absence never counting as missing info
+- Date format labels that show human examples with no pattern tokens
 - Stamping engine output, upright orientation, stamp pixels, format preservation, and untouched originals
 - PDF photo-sheet generation
 - Manifest offline check (no `INTERNET`)
@@ -84,3 +91,4 @@ Unit tests cover:
 - Very large 50–200 MP photos are kept at full resolution whenever heap allows. If a decode would OOM, the engine downsamples just enough to finish the stamp safely.
 - PNG copies keep the visual stamp; EXIF rewrite is best-effort and most reliable on JPEG/WebP.
 - PDF export is a secondary share/archive option, not the primary save path.
+- City names are nearest-city matches from the bundled GeoNames list, not rooftop reverse geocoding.

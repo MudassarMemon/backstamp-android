@@ -19,6 +19,7 @@ import com.retroactive.timestamper.data.StampSettingsRepository
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.domain.MissingMetadataPolicy
+import com.retroactive.timestamper.domain.PhotoBatchOps
 import com.retroactive.timestamper.domain.PhotoMetadata
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampDecision
@@ -46,6 +47,7 @@ import java.util.UUID
 data class SelectedPhoto(
     val imported: ImportedPhoto,
     val override: MetadataOverride = MetadataOverride(),
+    val checked: Boolean = true,
 ) {
     val id: String get() = imported.id
     val metadata: PhotoMetadata get() = imported.metadata
@@ -71,7 +73,10 @@ data class AppUiState(
     val message: UiMessage? = null,
     val reviewIndex: Int = 0,
     val showMissingOnly: Boolean = false,
-)
+) {
+    val checkedPhotos: List<SelectedPhoto> get() = photos.filter { it.checked }
+    val checkedCount: Int get() = checkedPhotos.size
+}
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepo = StampSettingsRepository(application)
@@ -152,7 +157,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 progress.value = StampProgress(true, index + 1, uris.size, "Reading photo ${index + 1} of ${uris.size}…")
                 try {
                     val photo = withContext(Dispatchers.IO) { importer.importUri(uri) }
-                    imported += SelectedPhoto(photo)
+                    imported += SelectedPhoto(photo, checked = true)
                 } catch (error: Exception) {
                     message.value = UiMessage("Could not read a selected photo: ${error.message}", true)
                 }
@@ -169,11 +174,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val imported = withContext(Dispatchers.IO) {
                     importer.importCapturedFile(file, file.name, metadata)
                 }
-                photos.value = photos.value + SelectedPhoto(imported)
+                photos.value = photos.value + SelectedPhoto(imported, checked = true)
             } catch (error: Exception) {
                 message.value = UiMessage("Could not keep the captured photo: ${error.message}", true)
             }
         }
+    }
+
+    fun toggleChecked(id: String) {
+        photos.value = photos.value.map { photo ->
+            if (photo.id == id) photo.copy(checked = !photo.checked) else photo
+        }
+    }
+
+    fun movePhoto(fromIndex: Int, toIndex: Int) {
+        photos.value = PhotoBatchOps.move(photos.value, fromIndex, toIndex)
     }
 
     fun removePhoto(id: String) {
@@ -197,16 +212,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         photos.value = photos.value.map { if (it.id == id) it.copy(override = override) else it }
     }
 
-    fun applyOverrideToBatch(override: MetadataOverride) {
+    fun omitMissingAcrossBatch() {
         photos.value = photos.value.map { photo ->
-            photo.copy(
-                override = photo.override.copy(
-                    dateTime = override.dateTime ?: photo.override.dateTime,
-                    latitude = override.latitude ?: photo.override.latitude,
-                    longitude = override.longitude ?: photo.override.longitude,
-                    compassDegrees = override.compassDegrees ?: photo.override.compassDegrees,
-                ),
-            )
+            photo.copy(override = photo.override.copy(omitMissing = true, skip = false))
         }
     }
 
@@ -216,34 +224,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun planFor(photo: SelectedPhoto, settings: StampSettings = settingsState.value) =
-        MissingMetadataPolicy.plan(photo.id, photo.metadata, settings, photo.override)
+        MissingMetadataPolicy.plan(photo.id, photo.metadata, settings, photo.override, photo.checked)
 
     fun unresolvedCount(): Int {
         val settings = settingsState.value
-        return photos.value.count { planFor(it, settings).decision == StampDecision.NEEDS_REVIEW }
+        return photos.value.count { it.checked && missingFields(it, settings).isNotEmpty() }
     }
 
     fun stampBatch(onComplete: (String?) -> Unit) {
-        val currentPhotos = photos.value
+        val currentPhotos = photos.value.filter { it.checked }
         val settings = settingsState.value
         if (currentPhotos.isEmpty()) {
-            message.value = UiMessage("Select photos before stamping.", true)
-            onComplete(null)
-            return
-        }
-        val unresolved = currentPhotos.filter { planFor(it, settings).decision == StampDecision.NEEDS_REVIEW }
-        if (unresolved.isNotEmpty()) {
-            message.value = UiMessage(
-                "Fix or skip ${unresolved.size} photo(s) missing enabled metadata before stamping.",
-                true,
-            )
+            message.value = UiMessage("Check at least one photo before stamping.", true)
             onComplete(null)
             return
         }
         viewModelScope.launch {
             val stampable = currentPhotos.filter { planFor(it, settings).decision == StampDecision.STAMP }
             if (stampable.isEmpty()) {
-                message.value = UiMessage("Every photo was skipped. Nothing to stamp.", true)
+                message.value = UiMessage("Every photo was unchecked. Nothing to stamp.", true)
                 progress.value = StampProgress()
                 onComplete(null)
                 return@launch
@@ -267,9 +266,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             outputFile = output,
                             settings = settings,
                             resolved = plan.resolved,
-                            omitMissing = plan.omitMissing,
+                            omitMissing = true,
                             format = photo.imported.format,
                             sourceMetadata = photo.metadata,
+                            photoTitle = StampContent.titleFor(settings, photo.override),
                         )
                     }
                     val displayName = stampedName(photo.imported.displayName, photo.imported.format.extension)
@@ -353,6 +353,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun sharePhoto(uri: String, mimeType: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType.ifBlank { "image/*" }
+            putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        getApplication<Application>().startActivity(
+            Intent.createChooser(intent, "Share stamped photo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     fun sharePdf(batchId: String) {
         val batch = batches.value.firstOrNull { it.id == batchId } ?: return
         val uri = batch.pdfUri ?: return
@@ -367,11 +379,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun openInGallery(batchId: String) {
-        val batch = batches.value.firstOrNull { it.id == batchId } ?: return
-        val first = batch.photos.firstOrNull() ?: return
+    fun openPhotoInGallery(uri: String, mimeType: String) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(first.uri), first.mimeType)
+            setDataAndType(Uri.parse(uri), mimeType.ifBlank { "image/*" })
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

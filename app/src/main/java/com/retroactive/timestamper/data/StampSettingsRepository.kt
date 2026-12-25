@@ -19,50 +19,14 @@ private val Context.settingsDataStore by preferencesDataStore(name = "stamp_sett
 
 class StampSettingsRepository(private val context: Context) {
     val settings: Flow<StampSettings> = context.settingsDataStore.data.map { prefs ->
-        StampSettings(
-            showDateTime = prefs[SHOW_DATE] ?: true,
-            dateFormat = prefs[DATE_FORMAT]?.let { runCatching { DateFormatPreset.valueOf(it) }.getOrNull() }
-                ?: DateFormatPreset.ISO,
-            showTimezone = prefs[SHOW_TIMEZONE] ?: false,
-            showGps = prefs[SHOW_GPS] ?: true,
-            gpsFormat = prefs[GPS_FORMAT]?.let { runCatching { GpsFormat.valueOf(it) }.getOrNull() }
-                ?: GpsFormat.DECIMAL,
-            showCompass = prefs[SHOW_COMPASS] ?: true,
-            customLabel = prefs[CUSTOM_LABEL].orEmpty(),
-            missingRule = prefs[MISSING_RULE]?.let { runCatching { MissingMetadataRule.valueOf(it) }.getOrNull() }
-                ?: MissingMetadataRule.ASK_MANUAL,
-            textSize = prefs[TEXT_SIZE] ?: 0.5f,
-            corner = prefs[CORNER]?.let { runCatching { StampCorner.valueOf(it) }.getOrNull() }
-                ?: StampCorner.BOTTOM_RIGHT,
-            style = prefs[STYLE]?.let { runCatching { StampStyle.valueOf(it) }.getOrNull() }
-                ?: StampStyle.DARK_PILL,
-        )
+        read(prefs)
     }
 
     suspend fun update(transform: (StampSettings) -> StampSettings) {
         context.settingsDataStore.edit { prefs ->
-            val current = StampSettings(
-                showDateTime = prefs[SHOW_DATE] ?: true,
-                dateFormat = prefs[DATE_FORMAT]?.let { runCatching { DateFormatPreset.valueOf(it) }.getOrNull() }
-                    ?: DateFormatPreset.ISO,
-                showTimezone = prefs[SHOW_TIMEZONE] ?: false,
-                showGps = prefs[SHOW_GPS] ?: true,
-                gpsFormat = prefs[GPS_FORMAT]?.let { runCatching { GpsFormat.valueOf(it) }.getOrNull() }
-                    ?: GpsFormat.DECIMAL,
-                showCompass = prefs[SHOW_COMPASS] ?: true,
-                customLabel = prefs[CUSTOM_LABEL].orEmpty(),
-                missingRule = prefs[MISSING_RULE]?.let { runCatching { MissingMetadataRule.valueOf(it) }.getOrNull() }
-                    ?: MissingMetadataRule.ASK_MANUAL,
-                textSize = prefs[TEXT_SIZE] ?: 0.5f,
-                corner = prefs[CORNER]?.let { runCatching { StampCorner.valueOf(it) }.getOrNull() }
-                    ?: StampCorner.BOTTOM_RIGHT,
-                style = prefs[STYLE]?.let { runCatching { StampStyle.valueOf(it) }.getOrNull() }
-                    ?: StampStyle.DARK_PILL,
-            )
-            val next = transform(current)
+            val next = transform(read(prefs))
             prefs[SHOW_DATE] = next.showDateTime
             prefs[DATE_FORMAT] = next.dateFormat.name
-            prefs[SHOW_TIMEZONE] = next.showTimezone
             prefs[SHOW_GPS] = next.showGps
             prefs[GPS_FORMAT] = next.gpsFormat.name
             prefs[SHOW_COMPASS] = next.showCompass
@@ -74,10 +38,29 @@ class StampSettingsRepository(private val context: Context) {
         }
     }
 
+    private fun read(prefs: androidx.datastore.preferences.core.Preferences): StampSettings {
+        return StampSettings(
+            showDateTime = prefs[SHOW_DATE] ?: true,
+            dateFormat = prefs[DATE_FORMAT]?.let { runCatching { DateFormatPreset.valueOf(it) }.getOrNull() }
+                ?: DateFormatPreset.ISO,
+            showGps = prefs[SHOW_GPS] ?: true,
+            gpsFormat = prefs[GPS_FORMAT]?.let { runCatching { GpsFormat.valueOf(it) }.getOrNull() }
+                ?: GpsFormat.DECIMAL,
+            showCompass = prefs[SHOW_COMPASS] ?: true,
+            customLabel = prefs[CUSTOM_LABEL].orEmpty(),
+            missingRule = prefs[MISSING_RULE]?.let { runCatching { MissingMetadataRule.valueOf(it) }.getOrNull() }
+                ?: MissingMetadataRule.OMIT_MISSING,
+            textSize = prefs[TEXT_SIZE] ?: 0.5f,
+            corner = prefs[CORNER]?.let { runCatching { StampCorner.valueOf(it) }.getOrNull() }
+                ?: StampCorner.BOTTOM_RIGHT,
+            style = prefs[STYLE]?.let { runCatching { StampStyle.valueOf(it) }.getOrNull() }
+                ?: StampStyle.DARK_PILL,
+        )
+    }
+
     companion object {
         private val SHOW_DATE = booleanPreferencesKey("show_date")
         private val DATE_FORMAT = stringPreferencesKey("date_format")
-        private val SHOW_TIMEZONE = booleanPreferencesKey("show_timezone")
         private val SHOW_GPS = booleanPreferencesKey("show_gps")
         private val GPS_FORMAT = stringPreferencesKey("gps_format")
         private val SHOW_COMPASS = booleanPreferencesKey("show_compass")

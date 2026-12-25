@@ -61,6 +61,12 @@ fun SettingsScreen(
         Text("Sample photo updates as you change settings.", color = Slate600, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
         StampSettingsControls(settings = settings, onChange = onChange)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "City names come from GeoNames (CC BY 4.0) and stay on this device.",
+            color = Slate600,
+            fontSize = 12.sp,
+        )
         Spacer(Modifier.height(24.dp))
     }
 }

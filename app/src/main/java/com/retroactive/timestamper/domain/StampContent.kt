@@ -25,28 +25,29 @@ object StampContent {
         if (settings.showGps && (resolved.latitude == null || resolved.longitude == null)) {
             missing += MissingField.GPS
         }
-        if (settings.showCompass && resolved.compassDegrees == null) missing += MissingField.COMPASS
         return missing
+    }
+
+    fun titleFor(settings: StampSettings, override: MetadataOverride?): String {
+        val perPhoto = override?.title?.trim().orEmpty()
+        if (perPhoto.isNotEmpty()) return perPhoto
+        return settings.customLabel.trim()
     }
 
     fun lines(
         settings: StampSettings,
         resolved: ResolvedMetadata,
         omitMissing: Boolean,
+        photoTitle: String? = null,
     ): List<String> {
         val lines = mutableListOf<String>()
-        val label = settings.customLabel.trim()
+        val label = photoTitle?.trim().orEmpty().ifEmpty { settings.customLabel.trim() }
         if (label.isNotEmpty()) lines += label
 
         if (settings.showDateTime) {
             val date = resolved.dateTimeOriginal
             if (date != null) {
-                lines += TimestampFormatter.format(
-                    date,
-                    settings.dateFormat,
-                    resolved.offset,
-                    settings.showTimezone,
-                )
+                lines += TimestampFormatter.format(date, settings.dateFormat)
             } else if (!omitMissing) {
                 lines += "Date missing"
             }
@@ -56,9 +57,9 @@ object StampContent {
             val lat = resolved.latitude
             val lon = resolved.longitude
             if (lat != null && lon != null && GpsFormatter.isValidCoordinate(lat, lon)) {
-                lines += GpsFormatter.format(lat, lon, settings.gpsFormat)
+                lines += LocationFormatter.format(lat, lon, settings.gpsFormat)
             } else if (!omitMissing) {
-                lines += "GPS missing"
+                lines += "Location missing"
             }
         }
 
@@ -66,8 +67,6 @@ object StampContent {
             val heading = resolved.compassDegrees
             if (heading != null) {
                 lines += CompassFormatter.format(heading)
-            } else if (!omitMissing) {
-                lines += "Heading missing"
             }
         }
 

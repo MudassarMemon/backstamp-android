@@ -10,10 +10,7 @@ object GpsFormatter {
         longitude: Double,
         format: GpsFormat,
     ): String {
-        return when (format) {
-            GpsFormat.DECIMAL -> formatDecimal(latitude, longitude)
-            GpsFormat.DMS -> formatDms(latitude, longitude)
-        }
+        return LocationFormatter.format(latitude, longitude, format)
     }
 
     fun formatDecimal(latitude: Double, longitude: Double): String {
@@ -53,20 +50,15 @@ object GpsFormatter {
         var degrees = floor(absolute).toInt()
         val minutesFull = (absolute - degrees) * 60.0
         var minutes = floor(minutesFull).toInt()
-        var seconds = ((minutesFull - minutes) * 60.0 * 10.0).roundToInt() / 10.0
-        if (seconds >= 60.0) {
-            seconds -= 60.0
+        var seconds = ((minutesFull - minutes) * 60.0).roundToInt()
+        if (seconds >= 60) {
+            seconds -= 60
             minutes += 1
         }
         if (minutes >= 60) {
             minutes -= 60
             degrees += 1
         }
-        val secondsText = if (seconds == seconds.toInt().toDouble()) {
-            seconds.toInt().toString()
-        } else {
-            seconds.toString()
-        }
-        return "$degrees°$minutes'$secondsText\" $hemisphere"
+        return "$degrees°$minutes'$seconds\" $hemisphere"
     }
 }

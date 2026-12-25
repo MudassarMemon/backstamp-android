@@ -2,6 +2,7 @@ package com.retroactive.timestamper.ui.exports
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
@@ -46,7 +47,7 @@ import com.retroactive.timestamper.ui.theme.Success
 fun ExportsScreen(
     batches: List<ExportBatchRecord>,
     formatTime: (Long) -> String,
-    onOpenGallery: (String) -> Unit,
+    onViewBatch: (String) -> Unit,
     onShare: (String) -> Unit,
     onExportPdf: (String) -> Unit,
     onSharePdf: (String) -> Unit,
@@ -90,7 +91,7 @@ fun ExportsScreen(
                     BatchCard(
                         batch = batch,
                         timeLabel = formatTime(batch.createdAtEpochMs),
-                        onOpenGallery = { onOpenGallery(batch.id) },
+                        onViewBatch = { onViewBatch(batch.id) },
                         onShare = { onShare(batch.id) },
                         onExportPdf = { onExportPdf(batch.id) },
                         onSharePdf = { onSharePdf(batch.id) },
@@ -113,7 +114,7 @@ fun ExportsScreen(
 private fun BatchCard(
     batch: ExportBatchRecord,
     timeLabel: String,
-    onOpenGallery: () -> Unit,
+    onViewBatch: () -> Unit,
     onShare: () -> Unit,
     onExportPdf: () -> Unit,
     onSharePdf: () -> Unit,
@@ -124,6 +125,7 @@ private fun BatchCard(
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White)
             .border(1.dp, Border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onViewBatch)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -147,10 +149,10 @@ private fun BatchCard(
             Text("● Complete", color = Success, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onOpenGallery, shape = RoundedCornerShape(10.dp)) {
-                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                OutlinedButton(onClick = onViewBatch, shape = RoundedCornerShape(10.dp)) {
+                    Icon(Icons.Outlined.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Open Gallery")
+                    Text("View Batch")
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

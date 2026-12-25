@@ -42,6 +42,7 @@ import com.retroactive.timestamper.data.GalleryMediaRepository
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.camera.CameraCaptureScreen
 import com.retroactive.timestamper.ui.components.AppHeader
+import com.retroactive.timestamper.ui.exports.BatchViewerScreen
 import com.retroactive.timestamper.ui.exports.ExportsScreen
 import com.retroactive.timestamper.ui.gallery.GalleryPickerScreen
 import com.retroactive.timestamper.ui.photos.PhotosScreen
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 val backStack by navController.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route ?: "photos"
                 val showChrome = route in setOf("photos", "settings", "exports")
+                val batchRoute = route?.startsWith("batch/") == true
                 var showPermissionRationale by remember { mutableStateOf(false) }
 
                 val documentPicker = rememberLauncherForActivityResult(
@@ -146,9 +148,9 @@ class MainActivity : ComponentActivity() {
                     containerColor = Canvas,
                     snackbarHost = { SnackbarHost(snackbar) },
                     topBar = {
-                        if (showChrome || route == "review" || route == "gallery") {
+                        if (showChrome || route == "review" || route == "gallery" || batchRoute) {
                             AppHeader(
-                                onBack = if (route == "review" || route == "gallery") {
+                                onBack = if (route == "review" || route == "gallery" || batchRoute) {
                                     { navController.popBackStack() }
                                 } else {
                                     null
@@ -211,7 +213,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                     cameraPermissionLauncher.launch(needed.toTypedArray())
                                 },
-                                onNext = { navController.navigate("review") },
+                                onNext = {
+                                    viewModel.setReviewIndex(0)
+                                    navController.navigate("review")
+                                },
                             )
                         }
                         composable("gallery") {
@@ -241,7 +246,7 @@ class MainActivity : ComponentActivity() {
                             ExportsScreen(
                                 batches = state.batches,
                                 formatTime = viewModel::formatBatchTime,
-                                onOpenGallery = viewModel::openInGallery,
+                                onViewBatch = { batchId -> navController.navigate("batch/$batchId") },
                                 onShare = viewModel::shareBatch,
                                 onExportPdf = viewModel::exportPdf,
                                 onSharePdf = viewModel::sharePdf,
@@ -261,6 +266,18 @@ class MainActivity : ComponentActivity() {
                                         popUpTo("photos")
                                     }
                                 },
+                            )
+                        }
+                        composable("batch/{batchId}") { entry ->
+                            val batchId = entry.arguments?.getString("batchId")
+                            val batch = state.batches.firstOrNull { it.id == batchId }
+                            BatchViewerScreen(
+                                batch = batch,
+                                onShareAll = { if (batchId != null) viewModel.shareBatch(batchId) },
+                                onSharePhoto = viewModel::sharePhoto,
+                                onExportPdf = { if (batchId != null) viewModel.exportPdf(batchId) },
+                                onOpenInGallery = viewModel::openPhotoInGallery,
+                                onBack = { navController.popBackStack() },
                             )
                         }
                         composable("camera") {

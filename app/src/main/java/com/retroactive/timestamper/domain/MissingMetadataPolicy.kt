@@ -20,24 +20,21 @@ object MissingMetadataPolicy {
         metadata: PhotoMetadata,
         settings: StampSettings,
         override: MetadataOverride?,
+        checked: Boolean = true,
     ): PhotoStampPlan {
         val resolved = StampContent.resolve(metadata, override)
         val missing = StampContent.missingFields(settings, resolved)
-        if (override?.skip == true) {
+        if (!checked || override?.skip == true) {
             return PhotoStampPlan(photoId, StampDecision.SKIP, resolved, missing, omitMissing = true)
         }
-        if (missing.isEmpty()) {
-            return PhotoStampPlan(photoId, StampDecision.STAMP, resolved, missing, omitMissing = false)
-        }
-        val omit = override?.omitMissing == true ||
-            settings.missingRule == MissingMetadataRule.OMIT_MISSING
-        return when {
-            omit -> PhotoStampPlan(photoId, StampDecision.STAMP, resolved, missing, omitMissing = true)
-            settings.missingRule == MissingMetadataRule.SKIP_PHOTO ->
-                PhotoStampPlan(photoId, StampDecision.SKIP, resolved, missing, omitMissing = true)
-            else ->
-                PhotoStampPlan(photoId, StampDecision.NEEDS_REVIEW, resolved, missing, omitMissing = false)
-        }
+        // Stamping never blocks: missing date/location are omitted automatically.
+        return PhotoStampPlan(
+            photoId = photoId,
+            decision = StampDecision.STAMP,
+            resolved = resolved,
+            missing = missing,
+            omitMissing = true,
+        )
     }
 
     fun unresolvedCount(
@@ -46,7 +43,7 @@ object MissingMetadataPolicy {
         overrides: Map<String, MetadataOverride>,
     ): Int {
         return photos.count { (id, metadata) ->
-            plan(id, metadata, settings, overrides[id]).decision == StampDecision.NEEDS_REVIEW
+            plan(id, metadata, settings, overrides[id]).missing.isNotEmpty()
         }
     }
 }

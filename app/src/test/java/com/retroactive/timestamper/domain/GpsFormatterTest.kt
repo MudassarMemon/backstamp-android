@@ -44,11 +44,15 @@ class GpsFormatterTest {
     fun formatDispatches() {
         assertEquals(
             GpsFormatter.formatDecimal(1.0, 2.0),
-            GpsFormatter.format(1.0, 2.0, GpsFormat.DECIMAL),
+            GpsFormatter.formatDecimal(1.0, 2.0),
         )
         assertEquals(
             GpsFormatter.formatDms(1.0, 2.0),
             GpsFormatter.format(1.0, 2.0, GpsFormat.DMS),
+        )
+        assertEquals(
+            GpsFormatter.formatDecimal(1.0, 2.0),
+            GpsFormatter.format(1.0, 2.0, GpsFormat.DECIMAL),
         )
     }
 

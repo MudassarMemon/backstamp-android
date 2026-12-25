@@ -3,6 +3,7 @@ package com.retroactive.timestamper.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -10,6 +11,7 @@ import java.time.ZoneOffset
 class TimestampFormatterTest {
     private val stamp = LocalDateTime.of(2026, 12, 25, 14, 55, 0)
     private val afternoon = LocalDateTime.of(2026, 1, 1, 17, 5, 0)
+    private val sample = DateFormatPreset.SAMPLE_STAMP
 
     @Test
     fun presets() {
@@ -20,6 +22,28 @@ class TimestampFormatterTest {
         assertEquals("Jan 1, 2026 • 5:05 PM", TimestampFormatter.format(afternoon, DateFormatPreset.MEDIUM))
         assertEquals("01/01/2026 5:05 PM", TimestampFormatter.format(afternoon, DateFormatPreset.US))
         assertEquals("2026-01-01 17:05", TimestampFormatter.format(afternoon, DateFormatPreset.ISO))
+    }
+
+    @Test
+    fun displayExamplesAreHumanReadableAndContainNoPatternTokens() {
+        val expected = mapOf(
+            DateFormatPreset.FULL_ORDINAL to "December 25th, 2026 4:38 PM",
+            DateFormatPreset.MEDIUM to "Dec 25, 2026 • 4:38 PM",
+            DateFormatPreset.US to "12/25/2026 4:38 PM",
+            DateFormatPreset.ISO to "2026-12-25 16:38",
+        )
+        val patternTokens = listOf(
+            "YYYY", "yyyy", "YY", "MMMM d", "MMM d", "MM/DD", "MM/dd",
+            "HH:mm", "hh:mm", "h:mm a", "DateTimeFormatter",
+        )
+        DateFormatPreset.entries.forEach { preset ->
+            val label = preset.displayExample(sample)
+            assertEquals(expected.getValue(preset), label)
+            patternTokens.forEach { token ->
+                assertFalse("$preset label leaked pattern token $token: $label", label.contains(token))
+            }
+            assertTrue(label.contains("2026"))
+        }
     }
 
     @Test
@@ -48,39 +72,12 @@ class TimestampFormatterTest {
     }
 
     @Test
-    fun timezoneOmittedByDefaultEvenWhenOffsetPresent() {
-        val formatted = TimestampFormatter.format(
-            stamp,
-            DateFormatPreset.ISO,
-            ZoneOffset.of("-05:00"),
-            showTimezone = false,
-        )
+    fun stampsNeverAppendTimezone() {
+        val formatted = TimestampFormatter.format(stamp, DateFormatPreset.ISO)
         assertEquals("2026-12-25 14:55", formatted)
         assertFalse(formatted.contains("UTC"))
         assertFalse(formatted.contains("-05:00"))
-    }
-
-    @Test
-    fun timezoneNeverFabricatedWhenOffsetMissing() {
-        val hidden = TimestampFormatter.format(stamp, DateFormatPreset.ISO, null, showTimezone = false)
-        val shown = TimestampFormatter.format(stamp, DateFormatPreset.ISO, null, showTimezone = true)
-        assertEquals("2026-12-25 14:55", hidden)
-        assertEquals("2026-12-25 14:55", shown)
-        assertFalse(hidden.contains("UTC"))
-        assertFalse(shown.contains("UTC"))
-        assertNull(TimestampFormatter.timezoneLabel(null, showTimezone = true))
-    }
-
-    @Test
-    fun timezoneAppendedOnlyWhenEnabledAndPresent() {
-        val formatted = TimestampFormatter.format(
-            stamp,
-            DateFormatPreset.ISO,
-            ZoneOffset.of("-05:00"),
-            showTimezone = true,
-        )
-        assertEquals("2026-12-25 14:55 -05:00", formatted)
-        assertFalse(formatted.contains("UTC"))
+        assertFalse(formatted.contains("+00:00"))
     }
 
     @Test

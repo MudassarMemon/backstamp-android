@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,10 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.domain.StampContent
-import com.retroactive.timestamper.domain.StampDecision
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.TimestampFormatter
 import com.retroactive.timestamper.ui.AppViewModel
@@ -69,26 +68,26 @@ fun ReviewScreen(
     onBack: () -> Unit,
     onStamped: () -> Unit,
 ) {
-    if (photos.isEmpty()) {
+    val checkedPhotos = photos.filter { it.checked }
+    if (checkedPhotos.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Text("No photos selected.", color = Slate600)
+            Text("No photos checked for stamping.", color = Slate600)
             TextButton(onClick = onBack) { Text("Back") }
         }
         return
     }
 
-    val missingCount = photos.count { viewModel.planFor(it, settings).decision == StampDecision.NEEDS_REVIEW }
+    val missingCount = checkedPhotos.count { viewModel.missingFields(it, settings).isNotEmpty() }
     val visible = if (showMissingOnly) {
-        photos.filter { viewModel.missingFields(it, settings).isNotEmpty() || it.override.skip }
+        checkedPhotos.filter { viewModel.missingFields(it, settings).isNotEmpty() }
     } else {
-        photos
+        checkedPhotos
     }
     val safeIndex = reviewIndex.coerceIn(0, (visible.size - 1).coerceAtLeast(0))
-    val current = visible.getOrNull(safeIndex) ?: photos.first()
+    val current = visible.getOrNull(safeIndex) ?: checkedPhotos.first()
     val resolved = StampContent.resolve(current.metadata, current.override)
-    val omitMissing = current.override.omitMissing ||
-        viewModel.planFor(current, settings).omitMissing
-    val lines = StampContent.lines(settings, resolved, omitMissing)
+    val title = StampContent.titleFor(settings, current.override)
+    val lines = StampContent.lines(settings, resolved, omitMissing = true, photoTitle = title)
     var settingsOpen by remember { mutableStateOf(false) }
 
     Column(
@@ -98,7 +97,7 @@ fun ReviewScreen(
             .padding(horizontal = 16.dp),
     ) {
         Text("Review & Stamp", color = Slate900, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
-        Text("Check each photo, fill missing metadata, then stamp copies.", color = Slate600, fontSize = 14.sp)
+        Text("Edits update the stamp immediately. Missing date or location is left off.", color = Slate600, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
         StampPreview(
             model = current.imported.cacheFile,
@@ -142,30 +141,31 @@ fun ReviewScreen(
                     viewModel.setShowMissingOnly(!showMissingOnly)
                     viewModel.setReviewIndex(0)
                 },
-                label = { Text("Fix Missing ($missingCount)") },
+                label = { Text("Missing Info ($missingCount)") },
             )
-            if (current.override.skip) AmberChip("Skipped")
             viewModel.missingFields(current, settings).forEach { field ->
                 AmberChip(
                     when (field) {
                         MissingField.DATE -> "No Date"
-                        MissingField.GPS -> "No GPS"
-                        MissingField.COMPASS -> "No Compass"
+                        MissingField.GPS -> "No Location"
+                        MissingField.COMPASS -> "Missing Info"
                     },
                 )
             }
         }
+        if (missingCount > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Missing date or location is omitted on every photo unless you type it in.",
+                color = Slate600,
+                fontSize = 12.sp,
+            )
+        }
         Spacer(Modifier.height(12.dp))
-        MetadataEditor(
+        PhotoInfoEditor(
             photo = current,
-            onSave = { viewModel.updateOverride(current.id, it) },
-            onApplyBatch = { viewModel.applyOverrideToBatch(it) },
-            onSkip = {
-                viewModel.updateOverride(current.id, current.override.copy(skip = !current.override.skip))
-            },
-            onOmit = {
-                viewModel.updateOverride(current.id, current.override.copy(omitMissing = true, skip = false))
-            },
+            defaultTitle = settings.customLabel,
+            onLive = { viewModel.updateOverride(current.id, it) },
         )
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
@@ -192,52 +192,40 @@ fun ReviewScreen(
         }
         Button(
             onClick = { viewModel.stampBatch { id -> if (id != null) onStamped() } },
-            enabled = !progress.running,
+            enabled = !progress.running && checkedPhotos.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Cobalt),
         ) {
-            val stampCount = photos.count { viewModel.planFor(it, settings).decision != StampDecision.SKIP }
-            Text("Stamp $stampCount Photos", fontWeight = FontWeight.SemiBold)
+            Text("Stamp ${checkedPhotos.size} Photos", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun MetadataEditor(
+private fun PhotoInfoEditor(
     photo: SelectedPhoto,
-    onSave: (MetadataOverride) -> Unit,
-    onApplyBatch: (MetadataOverride) -> Unit,
-    onSkip: () -> Unit,
-    onOmit: () -> Unit,
+    defaultTitle: String,
+    onLive: (MetadataOverride) -> Unit,
 ) {
     val resolved = StampContent.resolve(photo.metadata, photo.override)
-    var dateText by remember(photo.id, resolved.dateTimeOriginal) {
+    var dateText by remember(photo.id) {
         mutableStateOf(
-            resolved.dateTimeOriginal?.let { TimestampFormatter.format(it, com.retroactive.timestamper.domain.DateFormatPreset.ISO) }
-                ?: "",
+            resolved.dateTimeOriginal?.let { TimestampFormatter.format(it, DateFormatPreset.ISO) } ?: "",
         )
     }
-    var latText by remember(photo.id, resolved.latitude) { mutableStateOf(resolved.latitude?.toString().orEmpty()) }
-    var lonText by remember(photo.id, resolved.longitude) { mutableStateOf(resolved.longitude?.toString().orEmpty()) }
-    var headingText by remember(photo.id, resolved.compassDegrees) {
+    var latText by remember(photo.id) { mutableStateOf(resolved.latitude?.toString().orEmpty()) }
+    var lonText by remember(photo.id) { mutableStateOf(resolved.longitude?.toString().orEmpty()) }
+    var headingText by remember(photo.id) {
         mutableStateOf(resolved.compassDegrees?.toString().orEmpty())
     }
+    var titleText by remember(photo.id) { mutableStateOf(photo.override.title.orEmpty()) }
 
-    fun parsedOverride(): MetadataOverride {
-        val date = TimestampFormatter.parseExifDateTime(dateText.replace('-', ':').let {
-            if (it.length >= 16 && it[4] == ':') it else dateText
-        }) ?: parseIsoLocal(dateText)
-        return photo.override.copy(
-            dateTime = date,
-            latitude = latText.toDoubleOrNull(),
-            longitude = lonText.toDoubleOrNull(),
-            compassDegrees = headingText.toDoubleOrNull(),
-            skip = false,
-        )
+    fun emit(transform: (MetadataOverride) -> MetadataOverride) {
+        onLive(transform(photo.override))
     }
 
     Column(
@@ -249,26 +237,64 @@ private fun MetadataEditor(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Metadata for this photo", color = Slate900, fontWeight = FontWeight.SemiBold)
+        Text("Photo info", color = Slate900, fontWeight = FontWeight.SemiBold)
         Text(photo.imported.displayName, color = Slate600, fontSize = 12.sp)
         OutlinedTextField(
+            value = titleText,
+            onValueChange = { value ->
+                titleText = value.take(48)
+                emit { it.copy(title = titleText.trim().ifBlank { null }) }
+            },
+            label = { Text("Photo Title / Label") },
+            placeholder = {
+                Text(
+                    if (defaultTitle.isBlank()) {
+                        "Optional title on stamp, e.g. Front Porch or Unit 4B"
+                    } else {
+                        "Optional title on stamp, e.g. Front Porch or Unit 4B"
+                    },
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
             value = dateText,
-            onValueChange = { dateText = it },
-            label = { Text("Date & time (YYYY-MM-DD HH:mm)") },
+            onValueChange = { value ->
+                dateText = value
+                when {
+                    value.isBlank() -> emit { it.copy(dateTime = null) }
+                    else -> parseIsoLocal(value)?.let { parsed -> emit { it.copy(dateTime = parsed) } }
+                }
+            },
+            label = { Text("Date & time") },
+            placeholder = { Text(DateFormatPreset.ISO.displayExample()) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = latText,
-                onValueChange = { latText = it },
+                onValueChange = { value ->
+                    latText = value
+                    when {
+                        value.isBlank() -> emit { it.copy(latitude = null) }
+                        value.toDoubleOrNull() != null -> emit { it.copy(latitude = value.toDouble()) }
+                    }
+                },
                 label = { Text("Latitude") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
                 value = lonText,
-                onValueChange = { lonText = it },
+                onValueChange = { value ->
+                    lonText = value
+                    when {
+                        value.isBlank() -> emit { it.copy(longitude = null) }
+                        value.toDoubleOrNull() != null -> emit { it.copy(longitude = value.toDouble()) }
+                    }
+                },
                 label = { Text("Longitude") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -276,23 +302,17 @@ private fun MetadataEditor(
         }
         OutlinedTextField(
             value = headingText,
-            onValueChange = { headingText = it },
+            onValueChange = { value ->
+                headingText = value
+                when {
+                    value.isBlank() -> emit { it.copy(compassDegrees = null) }
+                    value.toDoubleOrNull() != null -> emit { it.copy(compassDegrees = value.toDouble()) }
+                }
+            },
             label = { Text("Compass heading 0–360°") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onSave(parsedOverride()) }, colors = ButtonDefaults.buttonColors(containerColor = Cobalt)) {
-                Text("Apply to photo")
-            }
-            OutlinedButton(onClick = { onApplyBatch(parsedOverride()) }) {
-                Text("Apply to batch")
-            }
-        }
-        Row {
-            TextButton(onClick = onSkip) { Text(if (photo.override.skip) "Unskip photo" else "Skip photo") }
-            TextButton(onClick = onOmit) { Text("Omit missing fields") }
-        }
     }
 }
 

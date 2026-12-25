@@ -65,7 +65,7 @@ fun GalleryPickerScreen(
     ) {
         Text("Select Photos", color = Slate900, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
         Text(
-            "These are gallery files, so GPS EXIF can be read offline.",
+            "These are gallery files, so the location stored in each photo can be read offline.",
             color = Slate600,
             fontSize = 14.sp,
         )

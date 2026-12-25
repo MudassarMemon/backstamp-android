@@ -15,17 +15,13 @@ object TimestampFormatter {
     fun format(
         dateTime: LocalDateTime,
         preset: DateFormatPreset,
-        offset: ZoneOffset? = null,
-        showTimezone: Boolean = false,
     ): String {
-        val base = when (preset) {
+        return when (preset) {
             DateFormatPreset.ISO -> dateTime.format(iso)
             DateFormatPreset.US -> dateTime.format(us)
             DateFormatPreset.MEDIUM -> dateTime.format(medium)
             DateFormatPreset.FULL_ORDINAL -> formatOrdinal(dateTime)
         }
-        val zone = timezoneLabel(offset, showTimezone) ?: return base
-        return "$base $zone"
     }
 
     fun formatOrdinal(dateTime: LocalDateTime): String {
@@ -42,16 +38,6 @@ object TimestampFormatter {
             3 -> "rd"
             else -> "th"
         }
-    }
-
-    fun timezoneLabel(offset: ZoneOffset?, showTimezone: Boolean): String? {
-        if (!showTimezone || offset == null) return null
-        return formatOffset(offset)
-    }
-
-    fun formatOffset(offset: ZoneOffset): String {
-        val id = offset.id
-        return if (id == "Z") "UTC" else id
     }
 
     fun parseExifDateTime(raw: String?): LocalDateTime? {

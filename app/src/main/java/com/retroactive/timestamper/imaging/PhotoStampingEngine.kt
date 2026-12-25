@@ -32,6 +32,7 @@ class PhotoStampingEngine(
         omitMissing: Boolean,
         format: ImageFormat,
         sourceMetadata: PhotoMetadata? = null,
+        photoTitle: String? = null,
     ): StampResult {
         val metadata = sourceMetadata ?: parser.parse(inputFile, format.mimeType)
         val decoded = SafeBitmapDecoder.decode(inputFile)
@@ -45,7 +46,7 @@ class PhotoStampingEngine(
                     working = mutable
                 }
             }
-            val lines = StampContent.lines(settings, resolved, omitMissing)
+            val lines = StampContent.lines(settings, resolved, omitMissing, photoTitle)
             StampCanvasRenderer.draw(working, lines, settings)
             writeBitmap(working, outputFile, format)
             writeOutputExif(outputFile, format, resolved, metadata)

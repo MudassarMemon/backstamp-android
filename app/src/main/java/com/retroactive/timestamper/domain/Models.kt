@@ -3,30 +3,54 @@ package com.retroactive.timestamper.domain
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-enum class DateFormatPreset(val label: String, val patternHint: String) {
-    ISO("YYYY-MM-DD HH:mm", "2026-01-01 17:05"),
-    US("MM/DD/YYYY h:mm a", "01/01/2026 5:05 PM"),
-    MEDIUM("MMM d, yyyy • h:mm a", "Jan 1, 2026 • 5:05 PM"),
-    FULL_ORDINAL("MMMM d, yyyy h:mm a", "January 1st, 2026 5:05 PM"),
+enum class DateFormatPreset {
+    ISO,
+    US,
+    MEDIUM,
+    FULL_ORDINAL,
+    ;
+
+    fun displayExample(sample: LocalDateTime = SAMPLE_STAMP): String {
+        return TimestampFormatter.format(sample, this)
+    }
+
+    companion object {
+        val SAMPLE_STAMP: LocalDateTime = LocalDateTime.of(2026, 12, 25, 16, 38)
+    }
 }
 
-enum class GpsFormat(val label: String) {
-    DECIMAL("Decimal Degrees"),
-    DMS("Degrees Minutes Seconds"),
+enum class GpsFormat {
+    DECIMAL,
+    DMS,
+    CITY,
+    CITY_STATE,
+    CITY_STATE_COUNTRY,
+    ;
+
+    val title: String
+        get() = when (this) {
+            DECIMAL -> "Coordinates (Decimal)"
+            DMS -> "Coordinates (DMS)"
+            CITY -> "City"
+            CITY_STATE -> "City, State"
+            CITY_STATE_COUNTRY -> "City, State, Country"
+        }
+
+    fun displayExample(): String = LocationFormatter.displayExample(this)
 }
 
 enum class MissingMetadataRule(val title: String, val subtitle: String) {
     ASK_MANUAL(
-        "Ask / Flag for Manual Review",
-        "Flag photos missing enabled fields so you can fill them in before stamping.",
+        "Flag Missing Photo Info",
+        "Show which photos are missing a date or location so you can fill them in.",
     ),
     OMIT_MISSING(
         "Omit Missing Fields",
-        "Stamp whatever metadata is available and leave missing lines off the photo.",
+        "Stamp whatever photo info is available and leave missing lines off every photo.",
     ),
     SKIP_PHOTO(
-        "Skip Photos Missing Enabled Fields",
-        "Leave photos unstamped when any enabled field is missing.",
+        "Skip Photos Missing Date or Location",
+        "Leave photos unstamped when a required date or location is missing.",
     ),
 }
 
@@ -64,12 +88,11 @@ enum class TextSizeStep(val label: String, val slider: Float) {
 data class StampSettings(
     val showDateTime: Boolean = true,
     val dateFormat: DateFormatPreset = DateFormatPreset.ISO,
-    val showTimezone: Boolean = false,
     val showGps: Boolean = true,
     val gpsFormat: GpsFormat = GpsFormat.DECIMAL,
     val showCompass: Boolean = true,
     val customLabel: String = "",
-    val missingRule: MissingMetadataRule = MissingMetadataRule.ASK_MANUAL,
+    val missingRule: MissingMetadataRule = MissingMetadataRule.OMIT_MISSING,
     val textSize: Float = 0.5f,
     val corner: StampCorner = StampCorner.BOTTOM_RIGHT,
     val style: StampStyle = StampStyle.DARK_PILL,
@@ -94,11 +117,12 @@ data class MetadataOverride(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val compassDegrees: Double? = null,
+    val title: String? = null,
     val skip: Boolean = false,
     val omitMissing: Boolean = false,
 ) {
     val hasAnyValue: Boolean
-        get() = dateTime != null || latitude != null || longitude != null || compassDegrees != null
+        get() = dateTime != null || latitude != null || longitude != null || compassDegrees != null || !title.isNullOrBlank()
 }
 
 data class ResolvedMetadata(

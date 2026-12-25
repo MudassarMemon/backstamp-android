@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -56,6 +55,7 @@ fun StampSettingsControls(
     onChange: ((StampSettings) -> StampSettings) -> Unit,
 ) {
     var formatDialog by remember { mutableStateOf(false) }
+    var locationDialog by remember { mutableStateOf(false) }
     var gpsDialog by remember { mutableStateOf(false) }
     var missingDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
@@ -70,31 +70,30 @@ fun StampSettingsControls(
     ) {
         ToggleRow(
             title = "Date & Time",
-            subtitle = settings.dateFormat.label,
+            subtitle = settings.dateFormat.displayExample(),
             checked = settings.showDateTime,
             onChecked = { onChange { s -> s.copy(showDateTime = it) } },
             onClick = { formatDialog = true },
         )
         Hairline()
         ToggleRow(
-            title = "Show Timezone",
-            subtitle = "Append OffsetTimeOriginal only when the photo actually has one",
-            checked = settings.showTimezone,
-            onChecked = { onChange { s -> s.copy(showTimezone = it) } },
+            title = "Location",
+            subtitle = settings.gpsFormat.displayExample(),
+            checked = settings.showGps,
+            onChecked = { onChange { s -> s.copy(showGps = it) } },
+            onClick = { locationDialog = true },
         )
         Hairline()
         ToggleRow(
-            title = "GPS & Compass",
-            subtitle = "Include location and direction",
-            checked = settings.showGps || settings.showCompass,
-            onChecked = { enabled ->
-                onChange { s -> s.copy(showGps = enabled, showCompass = enabled) }
-            },
+            title = "Compass",
+            subtitle = "Stamp direction when the photo has it",
+            checked = settings.showCompass,
+            onChecked = { onChange { s -> s.copy(showCompass = it) } },
             onClick = { gpsDialog = true },
         )
         Hairline()
         NavRow(
-            title = "Missing Metadata",
+            title = "Missing Photo Info",
             subtitle = settings.missingRule.title,
             onClick = { missingDialog = true },
         )
@@ -106,8 +105,8 @@ fun StampSettingsControls(
         )
         Hairline()
         NavRow(
-            title = "Custom Label",
-            subtitle = settings.customLabel.ifBlank { "Optional site name or note" },
+            title = "Photo Title / Label",
+            subtitle = settings.customLabel.ifBlank { "Optional title on stamp, e.g. Front Porch or Unit 4B" },
             onClick = { labelDialog = true },
         )
         Hairline()
@@ -141,7 +140,7 @@ fun StampSettingsControls(
     if (formatDialog) {
         ChoiceDialog(
             title = "Date format",
-            options = DateFormatPreset.entries.map { it to it.label },
+            options = DateFormatPreset.entries.map { it to it.displayExample() },
             selected = settings.dateFormat,
             onSelect = { preset ->
                 onChange { s -> s.copy(dateFormat = preset, showDateTime = true) }
@@ -150,47 +149,36 @@ fun StampSettingsControls(
             onDismiss = { formatDialog = false },
         )
     }
+    if (locationDialog) {
+        ChoiceDialog(
+            title = "Location Format",
+            options = GpsFormat.entries.map { format ->
+                format to "${format.title}\n${format.displayExample()}"
+            },
+            selected = settings.gpsFormat,
+            onSelect = { format ->
+                onChange { s -> s.copy(gpsFormat = format, showGps = true) }
+                locationDialog = false
+            },
+            onDismiss = { locationDialog = false },
+        )
+    }
     if (gpsDialog) {
         AlertDialog(
             onDismissRequest = { gpsDialog = false },
-            title = { Text("GPS & Compass") },
+            title = { Text("Compass") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToggleRow(
-                        title = "GPS Coordinates",
-                        subtitle = settings.gpsFormat.label,
-                        checked = settings.showGps,
-                        onChecked = { onChange { s -> s.copy(showGps = it) } },
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GpsFormat.entries.forEach { format ->
-                            val selected = settings.gpsFormat == format
-                            Text(
-                                text = format.label,
-                                color = if (selected) Color.White else Slate900,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (selected) Cobalt else Color(0xFFF1F5F9))
-                                    .clickable { onChange { s -> s.copy(gpsFormat = format) } }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                fontSize = 12.sp,
-                            )
-                        }
-                    }
-                    ToggleRow(
-                        title = "Compass Heading",
-                        subtitle = "Captured automatically by the in-app camera. Many stock phone cameras do not record compass direction in EXIF.",
-                        checked = settings.showCompass,
-                        onChecked = { onChange { s -> s.copy(showCompass = it) } },
-                    )
-                }
+                Text(
+                    "If a photo has compass direction, it is stamped when Compass is on. Photos without a heading are left unchanged.",
+                    color = Slate600,
+                )
             },
             confirmButton = { TextButton(onClick = { gpsDialog = false }) { Text("Done") } },
         )
     }
     if (missingDialog) {
         ChoiceDialog(
-            title = "Missing metadata",
+            title = "Missing Photo Info",
             options = MissingMetadataRule.entries.map { it to it.title },
             selected = settings.missingRule,
             onSelect = { rule ->
@@ -250,13 +238,14 @@ fun StampSettingsControls(
         var draft by remember { mutableStateOf(settings.customLabel) }
         AlertDialog(
             onDismissRequest = { labelDialog = false },
-            title = { Text("Custom label") },
+            title = { Text("Photo Title / Label") },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it.take(48) },
                     singleLine = true,
-                    label = { Text("Site name or note") },
+                    label = { Text("Photo Title / Label") },
+                    placeholder = { Text("Optional title on stamp, e.g. Front Porch or Unit 4B") },
                 )
             },
             confirmButton = {

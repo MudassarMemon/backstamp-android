@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +48,6 @@ import com.retroactive.timestamper.ui.components.SectionLabel
 import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Slate600
 import com.retroactive.timestamper.ui.theme.Slate900
-import com.retroactive.timestamper.ui.theme.Success
 
 @Composable
 fun ExportsScreen(
@@ -148,15 +149,7 @@ private fun BatchCard(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = batch.photos.firstOrNull()?.uri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFE2E8F0)),
-        )
+        BatchThumbnail(batch)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(timeLabel, color = Slate900, fontWeight = FontWeight.SemiBold)
@@ -165,7 +158,6 @@ private fun BatchCard(
                 color = Slate600,
                 fontSize = 13.sp,
             )
-            Text("● Complete", color = Success, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onViewBatch, shape = RoundedCornerShape(10.dp)) {
@@ -192,6 +184,50 @@ private fun BatchCard(
             IconButton(onClick = onDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = "Delete batch", tint = Slate900)
             }
+        }
+    }
+}
+
+@Composable
+private fun BatchThumbnail(batch: ExportBatchRecord) {
+    val photos = batch.photos
+    if (photos.size <= 1) {
+        AsyncImage(
+            model = photos.firstOrNull()?.uri,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFE2E8F0)),
+        )
+        return
+    }
+
+    val layers = photos.take(3)
+    val stackCount = layers.size
+    val thumbShape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .width(72.dp + (5 * (stackCount - 1)).dp)
+            .height(72.dp + (3 * (stackCount - 1)).dp),
+    ) {
+        for (index in stackCount - 1 downTo 0) {
+            AsyncImage(
+                model = layers[index].uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .offset(
+                        x = (index * 5).dp,
+                        y = ((stackCount - 1 - index) * 3).dp,
+                    )
+                    .size(72.dp)
+                    .shadow(2.dp, thumbShape)
+                    .clip(thumbShape)
+                    .border(2.dp, Color.White, thumbShape)
+                    .background(Color(0xFFE2E8F0)),
+            )
         }
     }
 }

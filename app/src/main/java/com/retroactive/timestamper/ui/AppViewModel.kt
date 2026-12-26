@@ -16,6 +16,8 @@ import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.data.ImportedPhoto
 import com.retroactive.timestamper.data.PhotoImportRepository
 import com.retroactive.timestamper.data.StampSettingsRepository
+import com.retroactive.timestamper.domain.ApplyToBatch
+import com.retroactive.timestamper.domain.BatchPhotoDetails
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.domain.MissingMetadataPolicy
@@ -214,6 +216,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateOverride(id: String, override: MetadataOverride) {
         photos.value = photos.value.map { if (it.id == id) it.copy(override = override) else it }
+    }
+
+    fun applyActivePhotoToBatch(activeId: String) {
+        val current = photos.value
+        if (current.none { it.id == activeId }) return
+        val applied = ApplyToBatch.apply(
+            current.map { BatchPhotoDetails(it.id, it.metadata, it.override) },
+            activeId,
+        ).associateBy { it.id }
+        photos.value = current.map { photo ->
+            photo.copy(override = applied[photo.id]?.override ?: photo.override)
+        }
+        message.value = UiMessage(ApplyToBatch.confirmation(current.size))
     }
 
     fun missingFields(photo: SelectedPhoto, settings: StampSettings = settingsState.value): List<MissingField> {

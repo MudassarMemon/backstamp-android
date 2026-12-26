@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 class PhotoBatchOpsTest {
     private val start = listOf(
@@ -39,5 +40,58 @@ class PhotoBatchOpsTest {
         assertEquals(start, PhotoBatchOps.move(start, -1, 1))
         assertEquals(start, PhotoBatchOps.move(start, 1, 1))
         assertEquals(start, PhotoBatchOps.move(start, 0, 9))
+    }
+
+    @Test
+    fun applyToBatchCopiesActivePhotoDetailsToEveryPhoto() {
+        val activeDate = LocalDateTime.of(2026, 12, 25, 12, 28)
+        val photos = listOf(
+            BatchPhotoDetails(
+                id = "a",
+                metadata = PhotoMetadata(
+                    dateTimeOriginal = LocalDateTime.of(2026, 1, 1, 8, 0),
+                    latitude = 40.0,
+                    longitude = -73.0,
+                    compassDegrees = 10.0,
+                ),
+                override = MetadataOverride(
+                    title = "Front Porch",
+                    dateTime = activeDate,
+                    latitude = 40.8257,
+                    longitude = -73.6982,
+                    compassDegrees = 42.0,
+                    locationLabel = "Port Washington, NY, USA",
+                ),
+            ),
+            BatchPhotoDetails(
+                id = "b",
+                metadata = PhotoMetadata(
+                    dateTimeOriginal = LocalDateTime.of(2025, 6, 1, 9, 0),
+                    latitude = 37.77,
+                    longitude = -122.42,
+                    compassDegrees = 90.0,
+                ),
+                override = MetadataOverride(title = "Other", skip = true),
+            ),
+            BatchPhotoDetails(
+                id = "c",
+                metadata = PhotoMetadata(),
+            ),
+        )
+
+        val applied = ApplyToBatch.apply(photos, "a")
+
+        assertEquals(3, applied.size)
+        applied.forEach { photo ->
+            assertEquals("Front Porch", photo.override.title)
+            assertEquals(activeDate, photo.override.dateTime)
+            assertEquals(40.8257, photo.override.latitude)
+            assertEquals(-73.6982, photo.override.longitude)
+            assertEquals(42.0, photo.override.compassDegrees)
+            assertEquals("Port Washington, NY, USA", photo.override.locationLabel)
+        }
+        assertTrue(applied.first { it.id == "b" }.override.skip)
+        assertEquals("Applied to all 3 photos", ApplyToBatch.confirmation(applied.size))
+        assertEquals(photos, ApplyToBatch.apply(photos, "missing"))
     }
 }

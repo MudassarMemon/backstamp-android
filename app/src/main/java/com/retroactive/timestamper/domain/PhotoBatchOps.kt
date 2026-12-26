@@ -5,6 +5,36 @@ data class BatchItem(
     val checked: Boolean = true,
 )
 
+data class BatchPhotoDetails(
+    val id: String,
+    val metadata: PhotoMetadata,
+    val override: MetadataOverride = MetadataOverride(),
+)
+
+object ApplyToBatch {
+    fun detailsFrom(metadata: PhotoMetadata, override: MetadataOverride): MetadataOverride {
+        val resolved = StampContent.resolve(metadata, override)
+        return MetadataOverride(
+            dateTime = resolved.dateTimeOriginal,
+            latitude = resolved.latitude,
+            longitude = resolved.longitude,
+            compassDegrees = resolved.compassDegrees,
+            title = override.title?.trim()?.ifBlank { null },
+            locationLabel = override.locationLabel?.trim()?.ifBlank { null },
+        )
+    }
+
+    fun apply(photos: List<BatchPhotoDetails>, activeId: String): List<BatchPhotoDetails> {
+        val active = photos.firstOrNull { it.id == activeId } ?: return photos
+        val details = detailsFrom(active.metadata, active.override)
+        return photos.map { photo ->
+            photo.copy(override = details.copy(skip = photo.override.skip, omitMissing = photo.override.omitMissing))
+        }
+    }
+
+    fun confirmation(count: Int): String = "Applied to all $count photos"
+}
+
 object PhotoBatchOps {
     fun toggleChecked(items: List<BatchItem>, id: String): List<BatchItem> {
         return items.map { item ->

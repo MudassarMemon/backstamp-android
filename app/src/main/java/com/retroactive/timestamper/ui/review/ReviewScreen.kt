@@ -175,6 +175,7 @@ fun ReviewScreen(
         PhotoInfoEditor(
             photo = current,
             onLive = { viewModel.updateOverride(current.id, it) },
+            onApplyToBatch = { viewModel.applyActivePhotoToBatch(current.id) },
         )
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
@@ -239,6 +240,7 @@ fun ReviewScreen(
 private fun PhotoInfoEditor(
     photo: SelectedPhoto,
     onLive: (MetadataOverride) -> Unit,
+    onApplyToBatch: () -> Unit,
 ) {
     val resolved = StampContent.resolve(photo.metadata, photo.override)
     var dateText by remember(photo.id) {
@@ -378,6 +380,18 @@ private fun PhotoInfoEditor(
             label = { Text("Compass heading 0–360°") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = onApplyToBatch,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Text("Apply to Batch")
+        }
+        Text(
+            "Copies these details to every photo in the batch.",
+            color = Slate600,
+            fontSize = 12.sp,
         )
     }
 }

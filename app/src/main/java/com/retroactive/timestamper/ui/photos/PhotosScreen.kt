@@ -81,7 +81,8 @@ fun PhotosScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp),
     ) {
         SectionLabel("Photos", "Select photos to timestamp")
         Spacer(Modifier.height(16.dp))

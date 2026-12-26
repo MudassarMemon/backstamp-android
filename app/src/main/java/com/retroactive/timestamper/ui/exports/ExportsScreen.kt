@@ -63,21 +63,10 @@ fun ExportsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                SectionLabel("Exports", "Completed stamped batches")
-            }
-            if (batches.isNotEmpty()) {
-                IconButton(onClick = { onShare(batches.first().id) }) {
-                    Icon(Icons.Outlined.Share, contentDescription = "Share latest batch", tint = Slate900)
-                }
-            }
-        }
+        SectionLabel("Exports", "Completed stamped batches")
         Spacer(Modifier.height(16.dp))
         if (batches.isEmpty()) {
             Box(

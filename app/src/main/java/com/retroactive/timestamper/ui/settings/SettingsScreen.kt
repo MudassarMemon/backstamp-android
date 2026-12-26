@@ -43,7 +43,8 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp),
     ) {
         SectionLabel("Stamp Settings", "Customize how timestamps appear")
         Spacer(Modifier.height(16.dp))

@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +50,7 @@ import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.domain.PhotoLocationDisplay
 import com.retroactive.timestamper.domain.ReviewCopy
+import com.retroactive.timestamper.domain.ReviewFilmstrip
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.TimestampFormatter
@@ -61,6 +60,8 @@ import com.retroactive.timestamper.ui.StampProgress
 import com.retroactive.timestamper.ui.components.AmberChip
 import com.retroactive.timestamper.ui.components.StampPreview
 import com.retroactive.timestamper.ui.settings.StampSettingsControls
+import com.retroactive.timestamper.ui.theme.Amber
+import com.retroactive.timestamper.ui.theme.AmberSoft
 import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Cobalt
 import com.retroactive.timestamper.ui.theme.Slate600
@@ -72,7 +73,6 @@ fun ReviewScreen(
     photos: List<SelectedPhoto>,
     settings: StampSettings,
     reviewIndex: Int,
-    showMissingOnly: Boolean,
     progress: StampProgress,
     viewModel: AppViewModel,
     onBack: () -> Unit,
@@ -88,13 +88,8 @@ fun ReviewScreen(
     }
 
     val missingCount = checkedPhotos.count { viewModel.missingFields(it, settings).isNotEmpty() }
-    val visible = if (showMissingOnly) {
-        checkedPhotos.filter { viewModel.missingFields(it, settings).isNotEmpty() }
-    } else {
-        checkedPhotos
-    }
-    val safeIndex = reviewIndex.coerceIn(0, (visible.size - 1).coerceAtLeast(0))
-    val current = visible.getOrNull(safeIndex) ?: checkedPhotos.first()
+    val safeIndex = reviewIndex.coerceIn(0, (checkedPhotos.size - 1).coerceAtLeast(0))
+    val current = checkedPhotos.getOrNull(safeIndex) ?: checkedPhotos.first()
     val resolved = StampContent.resolve(current.metadata, current.override)
     val title = StampContent.titleFor(settings, current.override)
     val lines = StampContent.lines(settings, resolved, omitMissing = true, photoTitle = title)
@@ -132,8 +127,9 @@ fun ReviewScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            visible.forEachIndexed { index, photo ->
+            checkedPhotos.forEachIndexed { index, photo ->
                 val selected = photo.id == current.id
+                val badge = ReviewFilmstrip.badgeLabel(viewModel.missingFields(photo, settings))
                 Box(
                     modifier = Modifier
                         .size(64.dp)
@@ -147,18 +143,44 @@ fun ReviewScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    if (badge != null) {
+                        Text(
+                            text = badge,
+                            color = Color(0xFF92400E),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(3.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(AmberSoft)
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                selected = showMissingOnly,
-                onClick = {
-                    viewModel.setShowMissingOnly(!showMissingOnly)
-                    viewModel.setReviewIndex(0)
-                },
-                label = { Text(ReviewCopy.issuesFound(missingCount)) },
+            val hasIssues = missingCount > 0
+            Text(
+                text = ReviewCopy.issuesFound(missingCount),
+                color = if (hasIssues) Color(0xFF92400E) else Slate600,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (hasIssues) AmberSoft else Color(0xFFF1F5F9))
+                    .border(
+                        1.dp,
+                        if (hasIssues) Amber.copy(alpha = 0.35f) else Border,
+                        RoundedCornerShape(999.dp),
+                    )
+                    .clickable(enabled = hasIssues) {
+                        val flags = checkedPhotos.map { viewModel.missingFields(it, settings).isNotEmpty() }
+                        viewModel.setReviewIndex(ReviewFilmstrip.nextIssueIndex(safeIndex, flags))
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
             viewModel.missingFields(current, settings).forEach { field ->
                 AmberChip(
@@ -389,23 +411,17 @@ private fun PhotoInfoEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        Text(
+            "*Copies these details to every photo in the batch.",
+            color = Slate600,
+            fontSize = 12.sp,
+        )
         OutlinedButton(
             onClick = onApplyToBatch,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("Apply to Batch", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Copies these details to every photo in the batch.",
-                    color = Slate600,
-                    fontSize = 12.sp,
-                    fontStyle = FontStyle.Italic,
-                )
-            }
+            Text("Apply to Batch")
         }
     }
 }

@@ -80,7 +80,6 @@ data class AppUiState(
     val progress: StampProgress = StampProgress(),
     val message: UiMessage? = null,
     val reviewIndex: Int = 0,
-    val showMissingOnly: Boolean = false,
 ) {
     val checkedPhotos: List<SelectedPhoto> get() = photos.filter { it.checked }
     val checkedCount: Int get() = checkedPhotos.size
@@ -101,7 +100,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val progress = MutableStateFlow(StampProgress())
     private val message = MutableStateFlow<UiMessage?>(null)
     private val reviewIndex = MutableStateFlow(0)
-    private val showMissingOnly = MutableStateFlow(false)
     private val settingsState = MutableStateFlow(StampSettings())
     private val galleryPhotos = MutableStateFlow<List<GalleryPhoto>>(emptyList())
     private val galleryAccess = MutableStateFlow(GalleryAccess.NONE)
@@ -116,9 +114,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         settingsState,
         batches,
         progress,
-        combine(message, reviewIndex, showMissingOnly) { msg, index, missingOnly ->
-            Triple(msg, index, missingOnly)
-        },
+        combine(message, reviewIndex) { msg, index -> msg to index },
     ) { photoList, settings, batchList, stampProgress, extra ->
         AppUiState(
             photos = photoList,
@@ -127,7 +123,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             progress = stampProgress,
             message = extra.first,
             reviewIndex = extra.second,
-            showMissingOnly = extra.third,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
 
@@ -235,10 +230,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setReviewIndex(index: Int) {
         reviewIndex.value = index.coerceAtLeast(0)
-    }
-
-    fun setShowMissingOnly(enabled: Boolean) {
-        showMissingOnly.value = enabled
     }
 
     fun updateOverride(id: String, override: MetadataOverride) {

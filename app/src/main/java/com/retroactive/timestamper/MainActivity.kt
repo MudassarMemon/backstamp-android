@@ -288,7 +288,6 @@ class MainActivity : ComponentActivity() {
                                 photos = state.photos,
                                 settings = state.settings,
                                 reviewIndex = state.reviewIndex,
-                                showMissingOnly = state.showMissingOnly,
                                 progress = state.progress,
                                 viewModel = viewModel,
                                 onBack = { navController.popBackStack() },

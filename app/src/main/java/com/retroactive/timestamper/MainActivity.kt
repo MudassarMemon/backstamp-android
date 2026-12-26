@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
                 if (showPermissionRationale) {
                     AlertDialog(
                         onDismissRequest = { showPermissionRationale = false },
+                        containerColor = Color.White,
                         title = { Text("Photo and location access") },
                         text = {
                             Text(

@@ -159,6 +159,7 @@ fun StampSettingsControls(
     if (gpsDialog) {
         AlertDialog(
             onDismissRequest = { gpsDialog = false },
+            containerColor = Color.White,
             title = { Text("Compass") },
             text = {
                 Text(
@@ -172,6 +173,7 @@ fun StampSettingsControls(
     if (styleDialog) {
         AlertDialog(
             onDismissRequest = { styleDialog = false },
+            containerColor = Color.White,
             title = { Text("Stamp style") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -219,6 +221,7 @@ fun StampSettingsControls(
         var draft by remember { mutableStateOf(settings.customLabel) }
         AlertDialog(
             onDismissRequest = { labelDialog = false },
+            containerColor = Color.White,
             title = { Text("Batch Title") },
             text = {
                 OutlinedTextField(
@@ -337,6 +340,7 @@ private fun <T> ChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = { Text(title) },
         text = {
             Column {

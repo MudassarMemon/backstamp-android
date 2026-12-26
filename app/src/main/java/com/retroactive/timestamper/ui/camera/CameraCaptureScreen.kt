@@ -7,17 +7,18 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -25,9 +26,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -138,50 +141,87 @@ fun CameraCaptureScreen(
             error?.let { Text(it, color = Color(0xFFFCA5A5)) }
         }
 
-        Column(
+        CameraShutterButton(
+            enabled = !capturing,
+            onClick = {
+                if (capturing) return@CameraShutterButton
+                capturing = true
+                val snapshot = telemetry.snapshot()
+                val file = File(context.cacheDir, "capture_${System.currentTimeMillis()}.jpg")
+                val options = ImageCapture.OutputFileOptions.Builder(file).build()
+                imageCapture.takePicture(
+                    options,
+                    executor,
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                            ContextCompat.getMainExecutor(context).execute {
+                                capturing = false
+                                onCaptured(file, snapshot)
+                            }
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            ContextCompat.getMainExecutor(context).execute {
+                                capturing = false
+                                error = exception.message
+                            }
+                            Log.e("Timestamper", "Capture failed", exception)
+                        }
+                    },
+                )
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("GPS and compass are captured at shutter time", color = Color.White)
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    if (capturing) return@Button
-                    capturing = true
-                    val snapshot = telemetry.snapshot()
-                    val file = File(context.cacheDir, "capture_${System.currentTimeMillis()}.jpg")
-                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
-                    imageCapture.takePicture(
-                        options,
-                        executor,
-                        object : ImageCapture.OnImageSavedCallback {
-                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                ContextCompat.getMainExecutor(context).execute {
-                                    capturing = false
-                                    onCaptured(file, snapshot)
-                                }
-                            }
+        )
+    }
+}
 
-                            override fun onError(exception: ImageCaptureException) {
-                                ContextCompat.getMainExecutor(context).execute {
-                                    capturing = false
-                                    error = exception.message
-                                }
-                                Log.e("Timestamper", "Capture failed", exception)
-                            }
-                        },
-                    )
-                },
-                enabled = !capturing,
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Cobalt),
-            ) {}
+@Composable
+private fun CameraShutterButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.94f else 1f, label = "shutterPress")
+    Box(
+        modifier = modifier
+            .size(84.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(3.dp, Color.White, CircleShape),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp)
+                .clip(CircleShape)
+                .background(if (enabled) Cobalt else Cobalt.copy(alpha = 0.55f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PhotoCamera,
+                contentDescription = "Take photo",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp),
+            )
         }
     }
 }

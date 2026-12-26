@@ -27,6 +27,12 @@ private val LightColors = lightColorScheme(
     outline = Border,
     surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = Slate600,
+    surfaceTint = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8F9FA),
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFF1F5F9),
+    surfaceContainerHighest = Color(0xFFE5E7EB),
 )
 
 @Composable

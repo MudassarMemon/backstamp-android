@@ -16,15 +16,31 @@ class GridReorderMathTest {
 
     @Test
     fun hitTestMovesForwardBackwardAndAcrossRows() {
-        assertEquals(2, GridReorderMath.targetIndex(250f, 20f, cells, currentIndex = 0))
-        assertEquals(0, GridReorderMath.targetIndex(10f, 20f, cells, currentIndex = 2))
-        assertEquals(4, GridReorderMath.targetIndex(150f, 140f, cells, currentIndex = 1))
-        assertEquals(1, GridReorderMath.targetIndex(150f, 20f, cells, currentIndex = 4))
+        assertEquals(2, GridReorderMath.targetIndex(245f, 45f, cells, currentIndex = 0))
+        assertEquals(0, GridReorderMath.targetIndex(45f, 45f, cells, currentIndex = 2))
+        assertEquals(4, GridReorderMath.targetIndex(145f, 145f, cells, currentIndex = 1))
+        assertEquals(1, GridReorderMath.targetIndex(145f, 45f, cells, currentIndex = 4))
     }
 
     @Test
     fun missKeepsCurrentIndex() {
         assertEquals(3, GridReorderMath.targetIndex(400f, 400f, cells, currentIndex = 3))
+    }
+
+    @Test
+    fun edgeOfCellDoesNotSwapUntilInnerBounds() {
+        assertEquals(0, GridReorderMath.targetIndex(205f, 20f, cells, currentIndex = 0))
+        assertEquals(2, GridReorderMath.targetIndex(245f, 45f, cells, currentIndex = 0))
+    }
+
+    @Test
+    fun layoutDeltaMatchesCellCenterShift() {
+        val (dx, dy) = GridReorderMath.layoutDelta(cells[0], cells[2])
+        assertEquals(200f, dx)
+        assertEquals(0f, dy)
+        val (acrossX, acrossY) = GridReorderMath.layoutDelta(cells[1], cells[4])
+        assertEquals(0f, acrossX)
+        assertEquals(100f, acrossY)
     }
 
     @Test

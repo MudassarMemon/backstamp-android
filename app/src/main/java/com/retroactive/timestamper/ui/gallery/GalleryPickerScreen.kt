@@ -123,7 +123,6 @@ fun GalleryPickerScreen(
             ) {
                 items(photos, key = { it.id }) { photo ->
                     val isSelected = photo.id in selected
-                    val inBatch = photo.id in alreadySelectedIds
                     Box(
                         modifier = Modifier
                             .aspectRatio(1f)
@@ -157,19 +156,6 @@ fun GalleryPickerScreen(
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
-                        }
-                        if (inBatch) {
-                            Text(
-                                "In batch",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(6.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
                         }
                     }
                 }

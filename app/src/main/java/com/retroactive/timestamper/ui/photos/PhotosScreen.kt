@@ -1,5 +1,6 @@
 package com.retroactive.timestamper.ui.photos
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -21,8 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragIndicator
@@ -37,28 +36,25 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
 import com.retroactive.timestamper.domain.GridCell
 import com.retroactive.timestamper.domain.GridReorderMath
 import com.retroactive.timestamper.domain.MissingField
@@ -70,6 +66,8 @@ import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Cobalt
 import com.retroactive.timestamper.ui.theme.Slate600
 import com.retroactive.timestamper.ui.theme.Slate900
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PhotosScreen(
@@ -188,15 +186,23 @@ private fun ReorderablePhotoGrid(
 ) {
     val gridState = rememberLazyGridState()
     val haptic = LocalHapticFeedback.current
-    val itemBounds = remember { mutableStateMapOf<String, Rect>() }
-    var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val photosState = rememberUpdatedState(photos)
+    val onMoveState = rememberUpdatedState(onMove)
     var draggingId by remember { mutableStateOf<String?>(null) }
-    var pointerInRoot by remember { mutableStateOf(Offset.Zero) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(photos.map { it.id to it.imported.sourceUri.toString() }) {
+        withContext(Dispatchers.IO) {
+            photos.forEach { photo ->
+                ThumbnailCache.load(photo.imported.sourceUri.toString(), photo.imported.cacheFile)
+            }
+        }
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         state = gridState,
-        modifier = modifier.onGloballyPositioned { gridCoordinates = it },
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 12.dp),
@@ -208,22 +214,19 @@ private fun ReorderablePhotoGrid(
                 photo = photo,
                 missing = missingFor(photo),
                 dragging = dragging,
-                pointerInRoot = pointerInRoot,
-                bounds = itemBounds[photo.id],
+                dragOffset = if (dragging) dragOffset else Offset.Zero,
+                modifier = if (dragging) Modifier else Modifier.animateItem(),
                 onToggle = { onToggle(photo.id) },
-                onBounds = { itemBounds[photo.id] = it },
-                onDragStart = { start ->
+                onDragStart = {
                     draggingId = photo.id
-                    val bounds = itemBounds[photo.id]
-                    pointerInRoot = (bounds?.topLeft ?: Offset.Zero) + start
+                    dragOffset = Offset.Zero
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 onDrag = { amount ->
-                    pointerInRoot += amount
-                    val from = photos.indexOfFirst { it.id == draggingId }
+                    dragOffset += amount
+                    val currentPhotos = photosState.value
+                    val from = currentPhotos.indexOfFirst { it.id == draggingId }
                     if (from < 0) return@PhotoThumb
-                    val grid = gridCoordinates ?: return@PhotoThumb
-                    val local = pointerInRoot - grid.positionInRoot()
                     val cells = gridState.layoutInfo.visibleItemsInfo.map { info ->
                         GridCell(
                             index = info.index,
@@ -233,11 +236,22 @@ private fun ReorderablePhotoGrid(
                             bottom = (info.offset.y + info.size.height).toFloat(),
                         )
                     }
-                    val target = GridReorderMath.targetIndex(local.x, local.y, cells, from)
-                    val move = GridReorderMath.moveIndex(from, target, photos.size)
-                    if (move != null) onMove(move.first, move.second)
+                    val fromCell = cells.firstOrNull { it.index == from } ?: return@PhotoThumb
+                    val draggedCenterX = (fromCell.left + fromCell.right) / 2f + dragOffset.x
+                    val draggedCenterY = (fromCell.top + fromCell.bottom) / 2f + dragOffset.y
+                    val target = GridReorderMath.targetIndex(draggedCenterX, draggedCenterY, cells, from)
+                    val move = GridReorderMath.moveIndex(from, target, currentPhotos.size)
+                    if (move != null) {
+                        val targetCell = cells.firstOrNull { it.index == move.second } ?: return@PhotoThumb
+                        val (dx, dy) = GridReorderMath.layoutDelta(fromCell, targetCell)
+                        dragOffset = Offset(dragOffset.x - dx, dragOffset.y - dy)
+                        onMoveState.value(move.first, move.second)
+                    }
                 },
-                onDragEnd = { draggingId = null },
+                onDragEnd = {
+                    draggingId = null
+                    dragOffset = Offset.Zero
+                },
             )
         }
     }
@@ -248,22 +262,29 @@ private fun PhotoThumb(
     photo: SelectedPhoto,
     missing: List<MissingField>,
     dragging: Boolean,
-    pointerInRoot: Offset,
-    bounds: Rect?,
+    dragOffset: Offset,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
-    onBounds: (Rect) -> Unit,
-    onDragStart: (Offset) -> Unit,
+    onDragStart: () -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
 ) {
+    val uriKey = photo.imported.sourceUri.toString()
+    val bitmap = remember(uriKey, photo.imported.cacheFile.absolutePath) {
+        ThumbnailCache.get(uriKey) ?: ThumbnailCache.load(uriKey, photo.imported.cacheFile)
+    }
+    val onDragStartState = rememberUpdatedState(onDragStart)
+    val onDragState = rememberUpdatedState(onDrag)
+    val onDragEndState = rememberUpdatedState(onDragEnd)
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(1f)
             .zIndex(if (dragging) 2f else 0f)
             .graphicsLayer {
-                if (dragging && bounds != null) {
-                    translationX = pointerInRoot.x - bounds.center.x
-                    translationY = pointerInRoot.y - bounds.center.y
+                if (dragging) {
+                    translationX = dragOffset.x
+                    translationY = dragOffset.y
                     scaleX = 1.06f
                     scaleY = 1.06f
                     shadowElevation = 18f
@@ -275,25 +296,32 @@ private fun PhotoThumb(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                 .pointerInput(photo.id) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = onDragStart,
+                        onDragStart = { onDragStartState.value() },
                         onDrag = { change, amount ->
                             change.consume()
-                            onDrag(amount)
+                            onDragState.value(amount)
                         },
-                        onDragEnd = onDragEnd,
-                        onDragCancel = onDragEnd,
+                        onDragEnd = { onDragEndState.value() },
+                        onDragCancel = { onDragEndState.value() },
                     )
                 },
         ) {
-            AsyncImage(
-                model = photo.imported.cacheFile,
-                contentDescription = photo.imported.displayName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = photo.imported.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFFF1F5F9)),
+                )
+            }
             Icon(
                 imageVector = Icons.Outlined.DragIndicator,
                 contentDescription = "Drag to reorder",

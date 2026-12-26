@@ -4,6 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import com.retroactive.timestamper.ui.theme.Slate900
 
 @Composable
@@ -14,6 +15,7 @@ fun DeleteBatchDialog(
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
+        containerColor = Color.White,
         title = { Text("Delete batch") },
         text = {
             Text(
@@ -37,6 +39,7 @@ fun DeletePhotoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
+        containerColor = Color.White,
         title = { Text("Delete photo") },
         text = {
             Text(

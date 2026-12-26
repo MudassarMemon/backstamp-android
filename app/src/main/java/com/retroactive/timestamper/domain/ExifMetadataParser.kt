@@ -32,6 +32,7 @@ class ExifMetadataParser {
             latitude = primary.latitude ?: raw.latitude,
             longitude = primary.longitude ?: raw.longitude,
             compassDegrees = primary.compassDegrees ?: CompassFormatter.normalize(raw.compassDegrees),
+            compassRef = primary.compassRef ?: raw.compassRef,
             orientation = if (primary.orientation != 1) {
                 primary.orientation
             } else {
@@ -67,6 +68,7 @@ class ExifMetadataParser {
             exif.getAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION)
                 ?: exif.getAttribute(ExifInterface.TAG_GPS_DEST_BEARING),
         )
+        val compassRef = exif.getAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF)
 
         val orientation = exif.getAttributeInt(
             ExifInterface.TAG_ORIENTATION,
@@ -82,6 +84,7 @@ class ExifMetadataParser {
             latitude = validLat,
             longitude = validLon,
             compassDegrees = compass,
+            compassRef = compassRef,
             orientation = OrientationTransform.sanitize(orientation),
             mimeType = mimeType,
         )
@@ -90,10 +93,14 @@ class ExifMetadataParser {
     companion object {
         fun parseRationalTriplet(raw: String?): Triple<Double, Double, Double>? {
             if (raw.isNullOrBlank()) return null
-            val parts = raw.split(",")
-            if (parts.size < 3) return null
-            val values = parts.take(3).map { parseRational(it) ?: return null }
-            return Triple(values[0], values[1], values[2])
+            val parts = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.isEmpty() || parts.size > 3) return null
+            val values = parts.map { parseRational(it) ?: return null }
+            return Triple(
+                values[0],
+                values.getOrElse(1) { 0.0 },
+                values.getOrElse(2) { 0.0 },
+            )
         }
 
         fun parseRational(raw: String): Double? {
@@ -133,6 +140,8 @@ class ExifMetadataParser {
             return when {
                 lower.endsWith(".png") -> "image/png"
                 lower.endsWith(".webp") -> "image/webp"
+                lower.endsWith(".heic") -> "image/heic"
+                lower.endsWith(".heif") -> "image/heif"
                 else -> "image/jpeg"
             }
         }

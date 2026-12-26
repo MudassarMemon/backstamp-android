@@ -88,6 +88,7 @@ data class PhotoMetadata(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val compassDegrees: Double? = null,
+    val compassRef: String? = null,
     val orientation: Int = 1,
     val mimeType: String? = null,
 ) {
@@ -96,18 +97,53 @@ data class PhotoMetadata(
     val hasCompass: Boolean get() = compassDegrees != null
 }
 
+sealed class OverrideField<T> {
+    class Unset<T> : OverrideField<T>() {
+        override fun equals(other: Any?): Boolean = other is Unset<*>
+        override fun hashCode(): Int = 0
+        override fun toString(): String = "Unset"
+    }
+
+    class Cleared<T> : OverrideField<T>() {
+        override fun equals(other: Any?): Boolean = other is Cleared<*>
+        override fun hashCode(): Int = 1
+        override fun toString(): String = "Cleared"
+    }
+
+    data class Value<T>(val value: T) : OverrideField<T>()
+
+    fun resolve(original: T?): T? = when (this) {
+        is Unset -> original
+        is Cleared -> null
+        is Value -> value
+    }
+
+    val isCleared: Boolean get() = this is Cleared
+    val assigned: T? get() = (this as? Value)?.value
+
+    companion object {
+        fun <T> unset(): OverrideField<T> = Unset()
+        fun <T> cleared(): OverrideField<T> = Cleared()
+    }
+}
+
+fun <T> T?.asOverride(): OverrideField<T> {
+    return if (this == null) OverrideField.cleared() else OverrideField.Value(this)
+}
+
 data class MetadataOverride(
-    val dateTime: LocalDateTime? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val compassDegrees: Double? = null,
+    val dateTime: OverrideField<LocalDateTime> = OverrideField.Unset(),
+    val latitude: OverrideField<Double> = OverrideField.Unset(),
+    val longitude: OverrideField<Double> = OverrideField.Unset(),
+    val compassDegrees: OverrideField<Double> = OverrideField.Unset(),
     val title: String? = null,
     val locationLabel: String? = null,
     val skip: Boolean = false,
     val omitMissing: Boolean = false,
 ) {
     val hasAnyValue: Boolean
-        get() = dateTime != null || latitude != null || longitude != null || compassDegrees != null ||
+        get() = dateTime is OverrideField.Value || latitude is OverrideField.Value ||
+            longitude is OverrideField.Value || compassDegrees is OverrideField.Value ||
             !title.isNullOrBlank() || !locationLabel.isNullOrBlank()
 }
 
@@ -118,6 +154,7 @@ data class ResolvedMetadata(
     val longitude: Double?,
     val compassDegrees: Double?,
     val locationLabel: String? = null,
+    val compassRef: String? = null,
 )
 
 enum class MissingField {
@@ -134,6 +171,8 @@ data class ImageFormat(
         val JPEG = ImageFormat("image/jpeg", "jpg")
         val PNG = ImageFormat("image/png", "png")
         val WEBP = ImageFormat("image/webp", "webp")
+        val HEIC = ImageFormat("image/heic", "heic")
+        val HEIF = ImageFormat("image/heif", "heif")
 
         fun fromMimeOrName(mimeType: String?, displayName: String?): ImageFormat {
             val mime = mimeType?.lowercase().orEmpty()
@@ -141,8 +180,19 @@ data class ImageFormat(
             return when {
                 mime.contains("png") || name.endsWith(".png") -> PNG
                 mime.contains("webp") || name.endsWith(".webp") -> WEBP
+                mime.contains("heic") || name.endsWith(".heic") -> HEIC
+                mime.contains("heif") || name.endsWith(".heif") -> HEIF
                 else -> JPEG
             }
         }
+    }
+
+    fun isHeifFamily(): Boolean {
+        return mimeType.contains("heic") || mimeType.contains("heif") ||
+            extension == "heic" || extension == "heif"
+    }
+
+    fun outputFormat(): ImageFormat {
+        return if (isHeifFamily()) JPEG else this
     }
 }

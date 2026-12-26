@@ -97,7 +97,8 @@ class MediaStoreExporter(private val context: Context) {
             when (queryOwnership(uri)) {
                 Ownership.FOREIGN -> ExportDeleteOutcome.SKIPPED_NOT_OWNED
                 Ownership.MISSING -> ExportDeleteOutcome.ALREADY_GONE
-                Ownership.OWNED, Ownership.UNKNOWN -> deleteUri(uri)
+                Ownership.OWNED -> deleteUri(uri)
+                Ownership.UNKNOWN -> ExportDeleteOutcome.SKIPPED_NOT_OWNED
             }
         } catch (_: SecurityException) {
             ExportDeleteOutcome.SKIPPED_NOT_OWNED
@@ -174,7 +175,7 @@ class MediaStoreExporter(private val context: Context) {
                 }
                 val data = cursor.columnIndexOrNull(MediaStore.MediaColumns.DATA)?.let { cursor.getString(it) }
                 when {
-                    relative.isNullOrBlank() && data.isNullOrBlank() -> Ownership.OWNED
+                    relative.isNullOrBlank() && data.isNullOrBlank() -> Ownership.UNKNOWN
                     OwnedExportGuard.isOwnedPath(relative, data) -> Ownership.OWNED
                     else -> Ownership.FOREIGN
                 }

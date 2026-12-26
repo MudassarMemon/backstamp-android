@@ -49,6 +49,7 @@ import coil.compose.AsyncImage
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
+import com.retroactive.timestamper.domain.OverrideField
 import com.retroactive.timestamper.domain.PhotoLocationDisplay
 import com.retroactive.timestamper.domain.ReviewCopy
 import com.retroactive.timestamper.domain.ReviewFilmstrip
@@ -333,8 +334,8 @@ private fun PhotoInfoEditor(
             onValueChange = { value ->
                 dateText = value
                 when {
-                    value.isBlank() -> emit { it.copy(dateTime = null) }
-                    else -> parseIsoLocal(value)?.let { parsed -> emit { it.copy(dateTime = parsed) } }
+                    value.isBlank() -> emit { it.copy(dateTime = OverrideField.cleared()) }
+                    else -> parseIsoLocal(value)?.let { parsed -> emit { it.copy(dateTime = OverrideField.Value(parsed)) } }
                 }
             },
             label = { Text("Date & time") },
@@ -361,11 +362,11 @@ private fun PhotoInfoEditor(
                     val nextLat = value.toDoubleOrNull()
                     when {
                         value.isBlank() -> {
-                            emit { it.copy(latitude = null, locationLabel = null) }
+                            emit { it.copy(latitude = OverrideField.cleared(), locationLabel = null) }
                             refreshLocationFromCoordinates(null, lonText.toDoubleOrNull() ?: resolved.longitude)
                         }
                         nextLat != null -> {
-                            emit { it.copy(latitude = nextLat, locationLabel = null) }
+                            emit { it.copy(latitude = OverrideField.Value(nextLat), locationLabel = null) }
                             refreshLocationFromCoordinates(nextLat, lonText.toDoubleOrNull() ?: resolved.longitude)
                         }
                     }
@@ -381,11 +382,11 @@ private fun PhotoInfoEditor(
                     val nextLon = value.toDoubleOrNull()
                     when {
                         value.isBlank() -> {
-                            emit { it.copy(longitude = null, locationLabel = null) }
+                            emit { it.copy(longitude = OverrideField.cleared(), locationLabel = null) }
                             refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, null)
                         }
                         nextLon != null -> {
-                            emit { it.copy(longitude = nextLon, locationLabel = null) }
+                            emit { it.copy(longitude = OverrideField.Value(nextLon), locationLabel = null) }
                             refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, nextLon)
                         }
                     }
@@ -400,8 +401,8 @@ private fun PhotoInfoEditor(
             onValueChange = { value ->
                 headingText = value
                 when {
-                    value.isBlank() -> emit { it.copy(compassDegrees = null) }
-                    value.toDoubleOrNull() != null -> emit { it.copy(compassDegrees = value.toDouble()) }
+                    value.isBlank() -> emit { it.copy(compassDegrees = OverrideField.cleared()) }
+                    value.toDoubleOrNull() != null -> emit { it.copy(compassDegrees = OverrideField.Value(value.toDouble())) }
                 }
             },
             label = { Text("Compass heading 0–360°") },

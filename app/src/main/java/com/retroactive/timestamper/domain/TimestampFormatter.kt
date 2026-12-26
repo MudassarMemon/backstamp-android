@@ -42,7 +42,7 @@ object TimestampFormatter {
 
     fun parseExifDateTime(raw: String?): LocalDateTime? {
         if (raw.isNullOrBlank()) return null
-        val cleaned = raw.trim()
+        val cleaned = raw.trim().replace(Regex("\\.\\d+$"), "")
         val patterns = listOf(
             "yyyy:MM:dd HH:mm:ss",
             "yyyy:MM:dd HH:mm",

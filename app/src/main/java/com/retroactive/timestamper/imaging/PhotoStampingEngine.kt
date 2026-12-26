@@ -1,8 +1,8 @@
 package com.retroactive.timestamper.imaging
 
 import android.graphics.Bitmap
-import android.os.Build
 import androidx.exifinterface.media.ExifInterface
+import com.retroactive.timestamper.domain.CompassExif
 import com.retroactive.timestamper.domain.ExifMetadataParser
 import com.retroactive.timestamper.domain.ImageFormat
 import com.retroactive.timestamper.domain.PhotoMetadata
@@ -48,11 +48,12 @@ class PhotoStampingEngine(
             }
             val lines = StampContent.lines(settings, resolved, omitMissing, photoTitle)
             StampCanvasRenderer.draw(working, lines, settings)
-            writeBitmap(working, outputFile, format)
-            writeOutputExif(outputFile, format, resolved, metadata)
+            val encodeFormat = format.outputFormat()
+            writeBitmap(working, outputFile, encodeFormat, inputFile)
+            writeOutputExif(outputFile, encodeFormat, resolved, metadata)
             return StampResult(
                 outputFile = outputFile,
-                format = format,
+                format = encodeFormat,
                 width = working.width,
                 height = working.height,
                 sampleSize = decoded.sampleSize,
@@ -63,27 +64,13 @@ class PhotoStampingEngine(
         }
     }
 
-    private fun writeBitmap(bitmap: Bitmap, outputFile: File, format: ImageFormat) {
+    private fun writeBitmap(bitmap: Bitmap, outputFile: File, format: ImageFormat, sourceFile: File) {
         outputFile.parentFile?.mkdirs()
         FileOutputStream(outputFile).use { out ->
-            val compressFormat = when (format) {
-                ImageFormat.PNG -> Bitmap.CompressFormat.PNG
-                ImageFormat.WEBP -> webpFormat()
-                else -> Bitmap.CompressFormat.JPEG
-            }
-            val quality = if (format == ImageFormat.PNG) 100 else 92
-            if (!bitmap.compress(compressFormat, quality, out)) {
+            val plan = WebpFormat.encodePlan(format, sourceFile.readBytes())
+            if (!bitmap.compress(plan.compressFormat, plan.quality, out)) {
                 error("Failed to encode ${format.mimeType}")
             }
-        }
-    }
-
-    private fun webpFormat(): Bitmap.CompressFormat {
-        return if (Build.VERSION.SDK_INT >= 30) {
-            Bitmap.CompressFormat.WEBP_LOSSY
-        } else {
-            @Suppress("DEPRECATION")
-            Bitmap.CompressFormat.WEBP
         }
     }
 
@@ -93,7 +80,7 @@ class PhotoStampingEngine(
         resolved: ResolvedMetadata,
         source: PhotoMetadata,
     ) {
-        if (format != ImageFormat.JPEG && format != ImageFormat.WEBP) return
+        if (format != ImageFormat.JPEG && format != ImageFormat.WEBP && format != ImageFormat.PNG) return
         try {
             val exif = ExifInterface(outputFile)
             exif.setAttribute(
@@ -120,8 +107,11 @@ class PhotoStampingEngine(
                 exif.setLatLong(resolved.latitude, resolved.longitude)
             }
             resolved.compassDegrees?.let { heading ->
-                exif.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, heading.toString())
-                exif.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, "M")
+                exif.setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, CompassExif.directionRational(heading))
+                exif.setAttribute(
+                    ExifInterface.TAG_GPS_IMG_DIRECTION_REF,
+                    CompassExif.normalizeRef(resolved.compassRef ?: source.compassRef),
+                )
             }
             exif.saveAttributes()
         } catch (_: Exception) {

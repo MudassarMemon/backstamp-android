@@ -2,6 +2,8 @@ package com.retroactive.timestamper.imaging
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import java.io.File
 import kotlin.math.max
 
@@ -18,22 +20,40 @@ object SafeBitmapDecoder {
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         val width = bounds.outWidth
         val height = bounds.outHeight
-        require(width > 0 && height > 0) { "Unable to read image bounds for ${file.name}" }
-
-        val sample = chooseSampleSize(width, height)
+        val sample = if (width > 0 && height > 0) chooseSampleSize(width, height) else 1
         val options = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
             inMutable = true
         }
         val bitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+            ?: decodeWithImageDecoder(file)
             ?: error("Unable to decode ${file.name}")
         return DecodedBitmap(
             bitmap = bitmap,
             sampleSize = sample,
-            originalWidth = width,
-            originalHeight = height,
+            originalWidth = if (width > 0) width else bitmap.width,
+            originalHeight = if (height > 0) height else bitmap.height,
         )
+    }
+
+    private fun decodeWithImageDecoder(file: File): Bitmap? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        return try {
+            val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.isMutableRequired = true
+            }
+            if (decoded.config == Bitmap.Config.ARGB_8888 && decoded.isMutable) {
+                decoded
+            } else {
+                decoded.copy(Bitmap.Config.ARGB_8888, true).also {
+                    if (it != decoded) decoded.recycle()
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun chooseSampleSize(width: Int, height: Int): Int {

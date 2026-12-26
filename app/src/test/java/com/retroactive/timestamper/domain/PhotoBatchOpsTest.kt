@@ -56,10 +56,10 @@ class PhotoBatchOpsTest {
                 ),
                 override = MetadataOverride(
                     title = "Front Porch",
-                    dateTime = activeDate,
-                    latitude = 40.8257,
-                    longitude = -73.6982,
-                    compassDegrees = 42.0,
+                    dateTime = OverrideField.Value(activeDate),
+                    latitude = OverrideField.Value(40.8257),
+                    longitude = OverrideField.Value(-73.6982),
+                    compassDegrees = OverrideField.Value(42.0),
                     locationLabel = "Port Washington, NY, USA",
                 ),
             ),
@@ -84,10 +84,10 @@ class PhotoBatchOpsTest {
         assertEquals(3, applied.size)
         applied.forEach { photo ->
             assertEquals("Front Porch", photo.override.title)
-            assertEquals(activeDate, photo.override.dateTime)
-            assertEquals(40.8257, photo.override.latitude)
-            assertEquals(-73.6982, photo.override.longitude)
-            assertEquals(42.0, photo.override.compassDegrees)
+            assertEquals(OverrideField.Value(activeDate), photo.override.dateTime)
+            assertEquals(OverrideField.Value(40.8257), photo.override.latitude)
+            assertEquals(OverrideField.Value(-73.6982), photo.override.longitude)
+            assertEquals(OverrideField.Value(42.0), photo.override.compassDegrees)
             assertEquals("Port Washington, NY, USA", photo.override.locationLabel)
         }
         assertTrue(applied.first { it.id == "b" }.override.skip)

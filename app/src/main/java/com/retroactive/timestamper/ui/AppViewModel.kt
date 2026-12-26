@@ -16,6 +16,7 @@ import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.data.ImportedPhoto
 import com.retroactive.timestamper.domain.BatchGalleryItem
 import com.retroactive.timestamper.domain.GalleryBatchMerge
+import com.retroactive.timestamper.domain.ImportDedupe
 import com.retroactive.timestamper.domain.GalleryPickItem
 import com.retroactive.timestamper.data.PhotoImportRepository
 import com.retroactive.timestamper.data.StampSettingsRepository
@@ -178,11 +179,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        val unseen = ImportDedupe.unseen(
+            photos.value.map { it.imported.sourceUri.toString() },
+            uris.map { it.toString() },
+        ).map { Uri.parse(it) }
+        if (unseen.isEmpty()) return
         viewModelScope.launch {
-            progress.value = StampProgress(true, 0, uris.size, "Reading photos…")
+            progress.value = StampProgress(true, 0, unseen.size, "Reading photos…")
             val imported = mutableListOf<SelectedPhoto>()
-            uris.forEachIndexed { index, uri ->
-                progress.value = StampProgress(true, index + 1, uris.size, "Reading photo ${index + 1} of ${uris.size}…")
+            unseen.forEachIndexed { index, uri ->
+                progress.value = StampProgress(true, index + 1, unseen.size, "Reading photo ${index + 1} of ${unseen.size}…")
                 try {
                     val photo = withContext(Dispatchers.IO) { importer.importUri(uri) }
                     imported += SelectedPhoto(photo, checked = true)
@@ -291,7 +297,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         message = "Stamping ${index + 1} of ${stampable.size}…",
                     )
                     val plan = planFor(photo, settings)
-                    val output = File(workDir, "stamped_${index + 1}.${photo.imported.format.extension}")
+                    val outputFormat = photo.imported.format.outputFormat()
+                    val output = File(workDir, "stamped_${index + 1}.${outputFormat.extension}")
                     val result = withContext(Dispatchers.Default) {
                         engine.stamp(
                             inputFile = photo.imported.cacheFile,
@@ -304,9 +311,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             photoTitle = StampContent.titleFor(settings, photo.override),
                         )
                     }
-                    val displayName = stampedName(photo.imported.displayName, photo.imported.format.extension)
+                    val displayName = stampedName(photo.imported.displayName, result.format.extension)
                     val media = withContext(Dispatchers.IO) {
-                        mediaStore.saveImage(result.outputFile, displayName, photo.imported.format)
+                        mediaStore.saveImage(result.outputFile, displayName, result.format)
                     }
                     saved += ExportPhotoRecord(
                         uri = media.uri.toString(),

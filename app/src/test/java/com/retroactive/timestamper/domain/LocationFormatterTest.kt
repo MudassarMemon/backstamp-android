@@ -36,11 +36,20 @@ class LocationFormatterTest {
     fun allFiveFormatsRenderNewYorkSample() {
         val lat = LocationFormatter.SAMPLE_LATITUDE
         val lon = LocationFormatter.SAMPLE_LONGITUDE
-        assertEquals("40.7128° N, 74.0060° W", LocationFormatter.format(lat, lon, GpsFormat.DECIMAL, geocoder))
-        assertEquals("40°42'46\" N, 74°0'22\" W", LocationFormatter.format(lat, lon, GpsFormat.DMS, geocoder))
-        assertEquals("New York", LocationFormatter.format(lat, lon, GpsFormat.CITY, geocoder))
-        assertEquals("New York, NY", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE, geocoder))
-        assertEquals("New York, NY, USA", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE_COUNTRY, geocoder))
+        assertEquals("40.7128° N, 74.0060° W", LocationFormatter.formatSettingsPreview(lat, lon, GpsFormat.DECIMAL, geocoder))
+        assertEquals("40°42'46\" N, 74°0'22\" W", LocationFormatter.formatSettingsPreview(lat, lon, GpsFormat.DMS, geocoder))
+        assertEquals("New York", LocationFormatter.formatSettingsPreview(lat, lon, GpsFormat.CITY, geocoder))
+        assertEquals("New York, NY", LocationFormatter.formatSettingsPreview(lat, lon, GpsFormat.CITY_STATE, geocoder))
+        assertEquals("New York, NY, USA", LocationFormatter.formatSettingsPreview(lat, lon, GpsFormat.CITY_STATE_COUNTRY, geocoder))
+    }
+
+    @Test
+    fun realPhotosAtSampleCoordinatesUseTheOfflineGeocoder() {
+        val lat = LocationFormatter.SAMPLE_LATITUDE
+        val lon = LocationFormatter.SAMPLE_LONGITUDE
+        val city = LocationFormatter.format(lat, lon, GpsFormat.CITY, geocoder)
+        assertTrue(city.isNotBlank())
+        assertEquals(geocoder.lookup(lat, lon)?.city ?: GpsFormatter.formatDecimal(lat, lon), city)
     }
 
     @Test

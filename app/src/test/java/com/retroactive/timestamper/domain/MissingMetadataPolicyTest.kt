@@ -59,10 +59,10 @@ class MissingMetadataPolicyTest {
     @Test
     fun manualOverridesFillMissingFields() {
         val override = MetadataOverride(
-            dateTime = LocalDateTime.of(2026, 1, 2, 3, 4),
-            latitude = 10.0,
-            longitude = 20.0,
-            compassDegrees = 90.0,
+            dateTime = OverrideField.Value(LocalDateTime.of(2026, 1, 2, 3, 4)),
+            latitude = OverrideField.Value(10.0),
+            longitude = OverrideField.Value(20.0),
+            compassDegrees = OverrideField.Value(90.0),
         )
         val plan = MissingMetadataPolicy.plan("f", stripped, settings, override)
         assertEquals(StampDecision.STAMP, plan.decision)

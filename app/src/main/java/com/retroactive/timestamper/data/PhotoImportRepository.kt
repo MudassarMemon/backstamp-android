@@ -73,6 +73,7 @@ class PhotoImportRepository(
                 latitude = metadata.latitude ?: parsed.latitude,
                 longitude = metadata.longitude ?: parsed.longitude,
                 compassDegrees = metadata.compassDegrees ?: parsed.compassDegrees,
+                compassRef = metadata.compassRef ?: parsed.compassRef,
             ),
             usedOriginalBytes = true,
         )

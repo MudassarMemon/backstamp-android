@@ -20,9 +20,6 @@ object LocationFormatter {
         format: GpsFormat,
         geocoder: OfflineCityGeocoder? = OfflineCityGeocoder.sharedOrNull(),
     ): String {
-        if (latitude == SAMPLE_LATITUDE && longitude == SAMPLE_LONGITUDE) {
-            return displayExample(format)
-        }
         return when (format) {
             GpsFormat.DECIMAL -> GpsFormatter.formatDecimal(latitude, longitude)
             GpsFormat.DMS -> GpsFormatter.formatDms(latitude, longitude)
@@ -35,6 +32,18 @@ object LocationFormatter {
                 }
             }
         }
+    }
+
+    fun formatSettingsPreview(
+        latitude: Double,
+        longitude: Double,
+        format: GpsFormat,
+        geocoder: OfflineCityGeocoder? = OfflineCityGeocoder.sharedOrNull(),
+    ): String {
+        if (latitude == SAMPLE_LATITUDE && longitude == SAMPLE_LONGITUDE) {
+            return displayExample(format)
+        }
+        return format(latitude, longitude, format, geocoder)
     }
 
     fun formatPlace(place: PlaceMatch, format: GpsFormat): String {

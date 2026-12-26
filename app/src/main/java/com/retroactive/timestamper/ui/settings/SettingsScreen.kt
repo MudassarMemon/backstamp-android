@@ -37,7 +37,12 @@ fun SettingsScreen(
         longitude = LocationFormatter.SAMPLE_LONGITUDE,
         compassDegrees = 42.0,
     )
-    val lines = StampContent.lines(settings, StampContent.resolve(sample, null), omitMissing = true)
+    val lines = StampContent.lines(
+        settings,
+        StampContent.resolve(sample, null),
+        omitMissing = true,
+        settingsPreview = true,
+    )
 
     Column(
         modifier = Modifier

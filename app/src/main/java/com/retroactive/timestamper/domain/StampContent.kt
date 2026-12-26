@@ -5,15 +5,17 @@ object StampContent {
         metadata: PhotoMetadata,
         override: MetadataOverride?,
     ): ResolvedMetadata {
+        val dateField = override?.dateTime ?: OverrideField.unset()
         return ResolvedMetadata(
-            dateTimeOriginal = override?.dateTime ?: metadata.dateTimeOriginal,
-            offset = if (override?.dateTime != null) null else metadata.offset,
-            latitude = override?.latitude ?: metadata.latitude,
-            longitude = override?.longitude ?: metadata.longitude,
+            dateTimeOriginal = dateField.resolve(metadata.dateTimeOriginal),
+            offset = if (dateField is OverrideField.Unset) metadata.offset else null,
+            latitude = (override?.latitude ?: OverrideField.unset()).resolve(metadata.latitude),
+            longitude = (override?.longitude ?: OverrideField.unset()).resolve(metadata.longitude),
             compassDegrees = CompassFormatter.normalize(
-                override?.compassDegrees ?: metadata.compassDegrees,
+                (override?.compassDegrees ?: OverrideField.unset()).resolve(metadata.compassDegrees),
             ),
             locationLabel = override?.locationLabel?.trim()?.ifBlank { null },
+            compassRef = CompassExif.normalizeRef(metadata.compassRef),
         )
     }
 
@@ -41,6 +43,7 @@ object StampContent {
         resolved: ResolvedMetadata,
         omitMissing: Boolean,
         photoTitle: String? = null,
+        settingsPreview: Boolean = false,
     ): List<String> {
         val lines = mutableListOf<String>()
         val label = photoTitle?.trim().orEmpty().ifEmpty { settings.customLabel.trim() }
@@ -62,7 +65,11 @@ object StampContent {
             when {
                 customLocation.isNotEmpty() -> lines += customLocation
                 lat != null && lon != null && GpsFormatter.isValidCoordinate(lat, lon) -> {
-                    lines += LocationFormatter.format(lat, lon, settings.gpsFormat)
+                    lines += if (settingsPreview) {
+                        LocationFormatter.formatSettingsPreview(lat, lon, settings.gpsFormat)
+                    } else {
+                        LocationFormatter.format(lat, lon, settings.gpsFormat)
+                    }
                 }
                 !omitMissing -> lines += "Location missing"
             }

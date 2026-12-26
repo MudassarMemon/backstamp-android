@@ -92,7 +92,10 @@ class MissingInfoConfirmTest {
             listOf(
                 StampCandidate(
                     missingLocation,
-                    MetadataOverride(latitude = 40.8257, longitude = -73.6982),
+                    MetadataOverride(
+                        latitude = OverrideField.Value(40.8257),
+                        longitude = OverrideField.Value(-73.6982),
+                    ),
                 ),
             ),
             settings,

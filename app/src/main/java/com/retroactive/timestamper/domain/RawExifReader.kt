@@ -15,6 +15,7 @@ object RawExifReader {
         val latitude: Double? = null,
         val longitude: Double? = null,
         val compassDegrees: Double? = null,
+        val compassRef: String? = null,
         val orientation: Int? = null,
     )
 
@@ -55,6 +56,7 @@ object RawExifReader {
         val lonRef = gpsTags[0x0003]?.let { readAscii(buf, it) }
         val lon = gpsTags[0x0004]?.let { readRationals(buf, it) }
         val direction = gpsTags[0x0011]?.let { readRationals(buf, it)?.firstOrNull() }
+        val directionRef = gpsTags[0x0010]?.let { readAscii(buf, it) }
 
         return RawExif(
             dateTimeOriginal = dateOriginal,
@@ -62,11 +64,14 @@ object RawExifReader {
             latitude = dmsToDecimal(lat, latRef, latitude = true),
             longitude = dmsToDecimal(lon, lonRef, latitude = false),
             compassDegrees = direction,
+            compassRef = directionRef,
             orientation = orientation,
         )
     }
 
     private fun extractTiff(bytes: ByteArray): ByteArray? {
+        extractPngExif(bytes)?.let { return it }
+        extractWebpExif(bytes)?.let { return it }
         if (bytes.size < 4 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()) {
             // Not a JPEG; ExifInterface/file callers still try TIFF from the start.
             if (bytes.size > 8 && (bytes[0] == 'I'.code.toByte() || bytes[0] == 'M'.code.toByte())) {
@@ -94,6 +99,68 @@ object RawExifReader {
             i += 2 + len
         }
         return findExifInContainer(bytes)
+    }
+
+    private fun extractPngExif(bytes: ByteArray): ByteArray? {
+        val signature = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        )
+        if (bytes.size < 16 || !bytes.copyOfRange(0, 8).contentEquals(signature)) return null
+        var index = 8
+        while (index + 12 <= bytes.size) {
+            val length = readBe32(bytes, index)
+            if (length < 0 || index + 12 + length > bytes.size) return null
+            val type = bytes.copyOfRange(index + 4, index + 8).toString(Charsets.US_ASCII)
+            if (type == "eXIf") {
+                return bytes.copyOfRange(index + 8, index + 8 + length)
+            }
+            index += 12 + length
+        }
+        return null
+    }
+
+    private fun extractWebpExif(bytes: ByteArray): ByteArray? {
+        if (bytes.size < 16) return null
+        if (!bytes.copyOfRange(0, 4).contentEquals("RIFF".toByteArray())) return null
+        if (!bytes.copyOfRange(8, 12).contentEquals("WEBP".toByteArray())) return null
+        var index = 12
+        while (index + 8 <= bytes.size) {
+            val fourCc = bytes.copyOfRange(index, index + 4).toString(Charsets.US_ASCII)
+            val size = readLe32(bytes, index + 4)
+            if (size < 0 || index + 8 + size > bytes.size) return null
+            if (fourCc == "EXIF") {
+                val payload = bytes.copyOfRange(index + 8, index + 8 + size)
+                return stripExifPrefix(payload)
+            }
+            index += 8 + size + (size and 1)
+        }
+        return null
+    }
+
+    private fun stripExifPrefix(payload: ByteArray): ByteArray {
+        if (payload.size >= 6 &&
+            payload[0] == 'E'.code.toByte() &&
+            payload[1] == 'x'.code.toByte() &&
+            payload[2] == 'i'.code.toByte() &&
+            payload[3] == 'f'.code.toByte()
+        ) {
+            return payload.copyOfRange(6, payload.size)
+        }
+        return payload
+    }
+
+    private fun readBe32(bytes: ByteArray, offset: Int): Int {
+        return ((bytes[offset].toInt() and 0xFF) shl 24) or
+            ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
+            ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
+            (bytes[offset + 3].toInt() and 0xFF)
+    }
+
+    private fun readLe32(bytes: ByteArray, offset: Int): Int {
+        return (bytes[offset].toInt() and 0xFF) or
+            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
     }
 
     private fun findExifInContainer(bytes: ByteArray): ByteArray? {
@@ -184,8 +251,8 @@ object RawExifReader {
     }
 
     private fun dmsToDecimal(dms: List<Double>?, ref: String?, latitude: Boolean): Double? {
-        if (dms == null || dms.size < 3) return null
-        var value = dms[0] + dms[1] / 60.0 + dms[2] / 3600.0
+        if (dms.isNullOrEmpty()) return null
+        var value = dms[0] + dms.getOrElse(1) { 0.0 } / 60.0 + dms.getOrElse(2) { 0.0 } / 3600.0
         val hemisphere = ref?.trim()?.uppercase()
         if (hemisphere == "S" || hemisphere == "W") value = -value
         if (latitude && value !in -90.0..90.0) return null

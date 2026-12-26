@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,12 +46,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.retroactive.timestamper.capture.CaptureFix
+import com.retroactive.timestamper.capture.CaptureRotation
 import com.retroactive.timestamper.capture.CaptureTelemetry
 import com.retroactive.timestamper.domain.CameraHud
 import com.retroactive.timestamper.domain.DateFormatPreset
@@ -67,10 +70,19 @@ fun CameraCaptureScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val telemetry = remember { CaptureTelemetry(context) }
     val fix by telemetry.fix.collectAsState()
-    val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setTargetRotation(CaptureRotation.target(view.display?.rotation))
+            .build()
+    }
+    SideEffect {
+        imageCapture.targetRotation = CaptureRotation.target(view.display?.rotation)
+    }
     val executor = remember { Executors.newSingleThreadExecutor() }
     var capturing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

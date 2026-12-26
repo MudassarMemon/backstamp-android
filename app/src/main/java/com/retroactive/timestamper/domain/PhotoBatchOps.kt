@@ -15,10 +15,10 @@ object ApplyToBatch {
     fun detailsFrom(metadata: PhotoMetadata, override: MetadataOverride): MetadataOverride {
         val resolved = StampContent.resolve(metadata, override)
         return MetadataOverride(
-            dateTime = resolved.dateTimeOriginal,
-            latitude = resolved.latitude,
-            longitude = resolved.longitude,
-            compassDegrees = resolved.compassDegrees,
+            dateTime = resolved.dateTimeOriginal.asOverride(),
+            latitude = resolved.latitude.asOverride(),
+            longitude = resolved.longitude.asOverride(),
+            compassDegrees = resolved.compassDegrees.asOverride(),
             title = override.title?.trim()?.ifBlank { null },
             locationLabel = override.locationLabel?.trim()?.ifBlank { null },
         )

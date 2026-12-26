@@ -278,7 +278,6 @@ class MainActivity : ComponentActivity() {
                                 formatTime = viewModel::formatBatchTime,
                                 onViewBatch = { batchId -> navController.navigate("batch/$batchId") },
                                 onShare = viewModel::shareBatch,
-                                onExportPdf = viewModel::exportPdf,
                                 onSharePdf = viewModel::sharePdf,
                                 onDelete = { batchId -> viewModel.deleteBatch(batchId) },
                             )

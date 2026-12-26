@@ -12,25 +12,18 @@ class ReviewFilmstripTest {
     }
 
     @Test
-    fun jumpToNextIssueWrapsAndSkipsCurrent() {
-        val flags = listOf(false, true, false, true)
-        assertEquals(1, ReviewFilmstrip.nextIssueIndex(0, flags))
-        assertEquals(3, ReviewFilmstrip.nextIssueIndex(1, flags))
-        assertEquals(1, ReviewFilmstrip.nextIssueIndex(3, flags))
-        assertEquals(3, ReviewFilmstrip.nextIssueIndex(2, flags))
-    }
+    fun issuesFoundCountLiveUpdatesAsMissingDetailsAreFixed() {
+        var flags = listOf(true, true, false)
+        assertEquals(2, ReviewFilmstrip.issueCount(flags))
+        assertEquals("Issues Found (2)", ReviewCopy.issuesFound(ReviewFilmstrip.issueCount(flags)))
 
-    @Test
-    fun jumpToNextIssueIsNoOpWhenNoneRemain() {
-        assertEquals(2, ReviewFilmstrip.nextIssueIndex(2, listOf(false, false, false)))
-        assertEquals(0, ReviewFilmstrip.nextIssueIndex(0, emptyList()))
-    }
+        flags = listOf(false, true, false)
+        assertEquals(1, ReviewFilmstrip.issueCount(flags))
+        assertEquals("Issues Found (1)", ReviewCopy.issuesFound(ReviewFilmstrip.issueCount(flags)))
 
-    @Test
-    fun jumpToNextIssueWrapsToTheOnlyRemainingIssue() {
-        val flags = listOf(false, true, false)
-        assertEquals(1, ReviewFilmstrip.nextIssueIndex(1, flags))
-        assertEquals(1, ReviewFilmstrip.nextIssueIndex(2, flags))
+        flags = listOf(false, false, false)
+        assertEquals(0, ReviewFilmstrip.issueCount(flags))
+        assertEquals("Issues Found (0)", ReviewCopy.issuesFound(ReviewFilmstrip.issueCount(flags)))
     }
 
     @Test
@@ -44,7 +37,7 @@ class ReviewFilmstripTest {
         val visible = ReviewFilmstrip.visiblePhotoIds(ids)
         assertEquals(ids, visible)
         assertEquals(activeBefore, ReviewFilmstrip.activePhotoId(visible, reviewIndex))
-        assertEquals(2, ReviewFilmstrip.nextIssueIndex(reviewIndex, stillMissingAfterTypingLocation))
+        assertEquals(1, ReviewFilmstrip.issueCount(stillMissingAfterTypingLocation))
     }
 
     @Test
@@ -59,7 +52,7 @@ class ReviewFilmstripTest {
         assertEquals(ids, visible)
         assertEquals("needs-date", ReviewFilmstrip.activePhotoId(visible, reviewIndex))
         assertEquals(activeBefore, visible[reviewIndex])
-        assertEquals(2, ReviewFilmstrip.nextIssueIndex(reviewIndex, stillMissingAfterTypingDate))
+        assertEquals(1, ReviewFilmstrip.issueCount(stillMissingAfterTypingDate))
     }
 
     @Test

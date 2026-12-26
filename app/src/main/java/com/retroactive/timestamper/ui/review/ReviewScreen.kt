@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -176,10 +177,6 @@ fun ReviewScreen(
                         if (hasIssues) Amber.copy(alpha = 0.35f) else Border,
                         RoundedCornerShape(999.dp),
                     )
-                    .clickable(enabled = hasIssues) {
-                        val flags = checkedPhotos.map { viewModel.missingFields(it, settings).isNotEmpty() }
-                        viewModel.setReviewIndex(ReviewFilmstrip.nextIssueIndex(safeIndex, flags))
-                    }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
             viewModel.missingFields(current, settings).forEach { field ->
@@ -411,6 +408,9 @@ private fun PhotoInfoEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider(color = Border)
+        Spacer(Modifier.height(4.dp))
         Text(
             "*Copies these details to every photo in the batch.",
             color = Slate600,

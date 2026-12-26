@@ -19,14 +19,5 @@ object ReviewFilmstrip {
         }
     }
 
-    fun nextIssueIndex(currentIndex: Int, hasIssue: List<Boolean>): Int {
-        if (hasIssue.isEmpty()) return 0
-        val current = currentIndex.coerceIn(0, hasIssue.lastIndex)
-        if (hasIssue.none { it }) return current
-        for (step in 1..hasIssue.size) {
-            val index = (current + step) % hasIssue.size
-            if (hasIssue[index]) return index
-        }
-        return current
-    }
+    fun issueCount(hasIssue: List<Boolean>): Int = hasIssue.count { it }
 }

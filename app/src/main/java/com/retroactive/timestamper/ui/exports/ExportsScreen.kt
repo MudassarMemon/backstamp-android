@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +54,6 @@ fun ExportsScreen(
     formatTime: (Long) -> String,
     onViewBatch: (String) -> Unit,
     onShare: (String) -> Unit,
-    onExportPdf: (String) -> Unit,
     onSharePdf: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -90,7 +88,6 @@ fun ExportsScreen(
                         timeLabel = formatTime(batch.createdAtEpochMs),
                         onViewBatch = { onViewBatch(batch.id) },
                         onShare = { onShare(batch.id) },
-                        onExportPdf = { onExportPdf(batch.id) },
                         onSharePdf = { onSharePdf(batch.id) },
                         onDelete = { pendingDelete = batch },
                     )
@@ -124,7 +121,6 @@ private fun BatchCard(
     timeLabel: String,
     onViewBatch: () -> Unit,
     onShare: () -> Unit,
-    onExportPdf: () -> Unit,
     onSharePdf: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -155,15 +151,8 @@ private fun BatchCard(
                     Text("View Batch")
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onExportPdf) {
-                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (batch.pdfUri == null) "Export PDF" else "Rebuild PDF")
-                }
-                if (batch.pdfUri != null) {
-                    TextButton(onClick = onSharePdf) { Text("Share PDF") }
-                }
+            if (batch.pdfUri != null) {
+                TextButton(onClick = onSharePdf) { Text("Share PDF") }
             }
         }
         Column {

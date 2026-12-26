@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ fun BatchViewerScreen(
     onSharePhoto: (uri: String, mimeType: String) -> Unit,
     onExportPdf: () -> Unit,
     onOpenInGallery: (uri: String, mimeType: String) -> Unit,
-    onDelete: () -> Unit,
+    onDeletePhoto: (uri: String) -> Unit,
     onBack: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -81,8 +82,17 @@ fun BatchViewerScreen(
     var currentIndex by remember { mutableIntStateOf(0) }
     val pagerState = rememberPagerState(initialPage = currentIndex, pageCount = { batch.photos.size })
     val scope = rememberCoroutineScope()
-    val page = if (gridMode) currentIndex else pagerState.currentPage
-    val photo = batch.photos[page.coerceIn(0, batch.photos.lastIndex)]
+    val lastIndex = batch.photos.lastIndex
+    val page = (if (gridMode) currentIndex else pagerState.currentPage).coerceIn(0, lastIndex)
+    val photo = batch.photos[page]
+
+    LaunchedEffect(batch.id, batch.photos.size) {
+        val max = batch.photos.lastIndex.coerceAtLeast(0)
+        if (currentIndex > max) currentIndex = max
+        if (pagerState.currentPage > max) {
+            pagerState.scrollToPage(max)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -112,7 +122,7 @@ fun BatchViewerScreen(
             IconButton(onClick = { confirmDelete = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Delete batch",
+                    contentDescription = "Delete photo",
                     tint = Slate900,
                 )
             }
@@ -212,12 +222,12 @@ fun BatchViewerScreen(
         }
     }
     if (confirmDelete) {
-        DeleteBatchDialog(
-            photoCount = batch.photos.size,
+        DeletePhotoDialog(
             onCancel = { confirmDelete = false },
             onConfirm = {
                 confirmDelete = false
-                onDelete()
+                currentIndex = page
+                onDeletePhoto(photo.uri)
             },
         )
     }

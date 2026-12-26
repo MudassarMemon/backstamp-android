@@ -97,8 +97,8 @@ fun StampSettingsControls(
         )
         Hairline()
         NavRow(
-            title = "Photo Title / Label",
-            subtitle = settings.customLabel.ifBlank { "Optional title on stamp, e.g. Front Porch or Unit 4B" },
+            title = "Batch Title",
+            subtitle = settings.customLabel.ifBlank { "(applies to all images in a batch)" },
             onClick = { labelDialog = true },
         )
         Hairline()
@@ -218,14 +218,14 @@ fun StampSettingsControls(
         var draft by remember { mutableStateOf(settings.customLabel) }
         AlertDialog(
             onDismissRequest = { labelDialog = false },
-            title = { Text("Photo Title / Label") },
+            title = { Text("Batch Title") },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it.take(48) },
                     singleLine = true,
-                    label = { Text("Photo Title / Label") },
-                    placeholder = { Text("Optional title on stamp, e.g. Front Porch or Unit 4B") },
+                    label = { Text("Batch Title") },
+                    placeholder = { Text("(applies to all images in a batch)") },
                 )
             },
             confirmButton = {

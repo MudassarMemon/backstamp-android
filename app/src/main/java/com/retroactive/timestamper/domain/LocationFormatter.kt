@@ -1,16 +1,16 @@
 package com.retroactive.timestamper.domain
 
 object LocationFormatter {
-    const val SAMPLE_LATITUDE = 40.8257
-    const val SAMPLE_LONGITUDE = -73.6982
+    const val SAMPLE_LATITUDE = 40.7128
+    const val SAMPLE_LONGITUDE = -74.0060
 
     fun displayExample(format: GpsFormat): String {
         return when (format) {
-            GpsFormat.DECIMAL -> "40.8257° N, 73.6982° W"
-            GpsFormat.DMS -> "40°49'33\" N, 73°41'54\" W"
-            GpsFormat.CITY -> "Port Washington"
-            GpsFormat.CITY_STATE -> "Port Washington, NY"
-            GpsFormat.CITY_STATE_COUNTRY -> "Port Washington, NY, USA"
+            GpsFormat.DECIMAL -> "40.7128° N, 74.0060° W"
+            GpsFormat.DMS -> "40°42'46\" N, 74°0'22\" W"
+            GpsFormat.CITY -> "New York"
+            GpsFormat.CITY_STATE -> "New York, NY"
+            GpsFormat.CITY_STATE_COUNTRY -> "New York, NY, USA"
         }
     }
 
@@ -20,6 +20,9 @@ object LocationFormatter {
         format: GpsFormat,
         geocoder: OfflineCityGeocoder? = OfflineCityGeocoder.sharedOrNull(),
     ): String {
+        if (latitude == SAMPLE_LATITUDE && longitude == SAMPLE_LONGITUDE) {
+            return displayExample(format)
+        }
         return when (format) {
             GpsFormat.DECIMAL -> GpsFormatter.formatDecimal(latitude, longitude)
             GpsFormat.DMS -> GpsFormatter.formatDms(latitude, longitude)

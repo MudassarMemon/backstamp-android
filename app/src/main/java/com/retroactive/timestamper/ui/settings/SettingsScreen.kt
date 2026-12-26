@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retroactive.timestamper.R
+import com.retroactive.timestamper.domain.LocationFormatter
 import com.retroactive.timestamper.domain.PhotoMetadata
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampSettings
@@ -32,8 +33,8 @@ fun SettingsScreen(
     val sample = PhotoMetadata(
         dateTimeOriginal = LocalDateTime.of(2026, 12, 25, 14, 55),
         offset = java.time.ZoneOffset.of("-05:00"),
-        latitude = 40.8257,
-        longitude = -73.6982,
+        latitude = LocationFormatter.SAMPLE_LATITUDE,
+        longitude = LocationFormatter.SAMPLE_LONGITUDE,
         compassDegrees = 42.0,
     )
     val lines = StampContent.lines(settings, StampContent.resolve(sample, null), omitMissing = true)

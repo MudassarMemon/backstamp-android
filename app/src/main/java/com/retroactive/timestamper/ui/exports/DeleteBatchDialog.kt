@@ -29,3 +29,26 @@ fun DeleteBatchDialog(
         },
     )
 }
+
+@Composable
+fun DeletePhotoDialog(
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Delete photo") },
+        text = {
+            Text(
+                "Delete this stamped photo? Your original photo won't be affected.",
+                color = Slate900,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Delete") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text("Cancel") }
+        },
+    )
+}

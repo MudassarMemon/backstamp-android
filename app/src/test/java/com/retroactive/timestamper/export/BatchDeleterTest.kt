@@ -191,6 +191,87 @@ class BatchDeleterTest {
     }
 
     @Test
+    fun deletesSinglePhotoAndKeepsTheRestOfTheBatch() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val index = BatchIndexRepository(context)
+        val first = "content://media/external/images/media/11"
+        val second = "content://media/external/images/media/12"
+        val store = FakeOwnedExportStore(owned = mutableSetOf(first, second))
+        val batch = ExportBatchRecord(
+            id = "batch-one-photo",
+            createdAtEpochMs = 7L,
+            photos = listOf(
+                ExportPhotoRecord(first, "one.jpg", "image/jpeg", ""),
+                ExportPhotoRecord(second, "two.jpg", "image/jpeg", ""),
+            ),
+        )
+        index.upsert(batch)
+
+        val result = BatchDeleter(index, store).deletePhoto(batch.id, first)
+
+        assertTrue(result.removedFromStore)
+        assertFalse(result.batchRemoved)
+        assertEquals(1, result.remainingPhotos)
+        assertEquals(0, result.nextIndex)
+        assertEquals(1, result.deletedFiles)
+        val remaining = index.load().single { it.id == batch.id }
+        assertEquals(listOf(second), remaining.photos.map { it.uri })
+        assertTrue(store.owned.contains(second))
+        assertFalse(store.owned.contains(first))
+    }
+
+    @Test
+    fun deletingLastPhotoRemovesEmptyBatch() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val index = BatchIndexRepository(context)
+        val photo = "content://media/external/images/media/11"
+        val pdf = "content://media/external/file/22"
+        val store = FakeOwnedExportStore(owned = mutableSetOf(photo, pdf))
+        val batch = ExportBatchRecord(
+            id = "batch-last-photo",
+            createdAtEpochMs = 8L,
+            photos = listOf(ExportPhotoRecord(photo, "only.jpg", "image/jpeg", "")),
+            pdfUri = pdf,
+            pdfName = "only.pdf",
+        )
+        index.upsert(batch)
+
+        val result = BatchDeleter(index, store).deletePhoto(batch.id, photo)
+
+        assertTrue(result.removedFromStore)
+        assertTrue(result.batchRemoved)
+        assertEquals(0, result.remainingPhotos)
+        assertTrue(index.load().none { it.id == batch.id })
+        assertTrue(store.owned.isEmpty())
+    }
+
+    @Test
+    fun missingSinglePhotoStillLeavesBatchClean() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val index = BatchIndexRepository(context)
+        val gone = "content://media/external/images/media/999999"
+        val kept = "content://media/external/images/media/12"
+        val store = FakeOwnedExportStore(owned = mutableSetOf(kept))
+        val batch = ExportBatchRecord(
+            id = "batch-missing-photo",
+            createdAtEpochMs = 9L,
+            photos = listOf(
+                ExportPhotoRecord(gone, "gone.jpg", "image/jpeg", ""),
+                ExportPhotoRecord(kept, "kept.jpg", "image/jpeg", ""),
+            ),
+        )
+        index.upsert(batch)
+
+        val result = BatchDeleter(index, store).deletePhoto(batch.id, gone)
+
+        assertTrue(result.removedFromStore)
+        assertFalse(result.batchRemoved)
+        assertEquals(1, result.alreadyGone)
+        assertEquals(listOf(kept), index.load().single().photos.map { it.uri })
+        assertTrue(store.owned.contains(kept))
+    }
+
+    @Test
     fun ownedPathGuardRecognizesAppFoldersOnly() {
         assertTrue(OwnedExportGuard.isOwnedPath("Pictures/Retroactive Photo Timestamper/", null))
         assertTrue(OwnedExportGuard.isOwnedPath(null, "/storage/emulated/0/Documents/Retroactive Photo Timestamper/a.pdf"))

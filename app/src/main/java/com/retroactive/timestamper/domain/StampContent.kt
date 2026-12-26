@@ -13,6 +13,7 @@ object StampContent {
             compassDegrees = CompassFormatter.normalize(
                 override?.compassDegrees ?: metadata.compassDegrees,
             ),
+            locationLabel = override?.locationLabel?.trim()?.ifBlank { null },
         )
     }
 
@@ -22,7 +23,8 @@ object StampContent {
     ): List<MissingField> {
         val missing = mutableListOf<MissingField>()
         if (settings.showDateTime && resolved.dateTimeOriginal == null) missing += MissingField.DATE
-        if (settings.showGps && (resolved.latitude == null || resolved.longitude == null)) {
+        val hasCustomLocation = !resolved.locationLabel.isNullOrBlank()
+        if (settings.showGps && !hasCustomLocation && (resolved.latitude == null || resolved.longitude == null)) {
             missing += MissingField.GPS
         }
         return missing
@@ -54,12 +56,15 @@ object StampContent {
         }
 
         if (settings.showGps) {
+            val customLocation = resolved.locationLabel?.trim().orEmpty()
             val lat = resolved.latitude
             val lon = resolved.longitude
-            if (lat != null && lon != null && GpsFormatter.isValidCoordinate(lat, lon)) {
-                lines += LocationFormatter.format(lat, lon, settings.gpsFormat)
-            } else if (!omitMissing) {
-                lines += "Location missing"
+            when {
+                customLocation.isNotEmpty() -> lines += customLocation
+                lat != null && lon != null && GpsFormatter.isValidCoordinate(lat, lon) -> {
+                    lines += LocationFormatter.format(lat, lon, settings.gpsFormat)
+                }
+                !omitMissing -> lines += "Location missing"
             }
         }
 

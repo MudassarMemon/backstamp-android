@@ -102,11 +102,13 @@ data class MetadataOverride(
     val longitude: Double? = null,
     val compassDegrees: Double? = null,
     val title: String? = null,
+    val locationLabel: String? = null,
     val skip: Boolean = false,
     val omitMissing: Boolean = false,
 ) {
     val hasAnyValue: Boolean
-        get() = dateTime != null || latitude != null || longitude != null || compassDegrees != null || !title.isNullOrBlank()
+        get() = dateTime != null || latitude != null || longitude != null || compassDegrees != null ||
+            !title.isNullOrBlank() || !locationLabel.isNullOrBlank()
 }
 
 data class ResolvedMetadata(
@@ -115,6 +117,7 @@ data class ResolvedMetadata(
     val latitude: Double?,
     val longitude: Double?,
     val compassDegrees: Double?,
+    val locationLabel: String? = null,
 )
 
 enum class MissingField {

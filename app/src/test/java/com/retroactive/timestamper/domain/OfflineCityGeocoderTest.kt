@@ -22,6 +22,7 @@ class OfflineCityGeocoderTest {
     @Test
     fun lookupFindsMajorWorldCities() {
         assertPlace(37.7749, -122.4194, "San Francisco", "CA", "USA")
+        assertPlace(40.7128, -74.0060, "New York City", "NY", "USA")
         assertPlace(43.6532, -79.3832, "Toronto", "ON", "Canada")
         assertPlace(51.5074, -0.1278, "London", "England", "UK")
         assertPlace(35.6895, 139.6917, "Tokyo", "Tokyo", "Japan")

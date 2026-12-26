@@ -378,6 +378,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteBatchPhoto(batchId: String, photoUri: String, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { batchDeleter.deletePhoto(batchId, photoUri) }
+            batches.value = batchRepo.load()
+            if (result.removedFromStore) {
+                message.value = UiMessage("Deleted this stamped photo. The original photo was not changed.")
+                onComplete(result.batchRemoved)
+            } else {
+                message.value = UiMessage("That photo is no longer available.", true)
+                onComplete(false)
+            }
+        }
+    }
+
     fun sharePdf(batchId: String) {
         val batch = batches.value.firstOrNull { it.id == batchId } ?: return
         val uri = batch.pdfUri ?: return

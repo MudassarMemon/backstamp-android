@@ -15,11 +15,14 @@ class LocationFormatterTest {
         assertEquals("City, State", GpsFormat.CITY_STATE.title)
         assertEquals("City, State, Country", GpsFormat.CITY_STATE_COUNTRY.title)
 
-        assertEquals("40.8257° N, 73.6982° W", GpsFormat.DECIMAL.displayExample())
-        assertEquals("40°49'33\" N, 73°41'54\" W", GpsFormat.DMS.displayExample())
-        assertEquals("Port Washington", GpsFormat.CITY.displayExample())
-        assertEquals("Port Washington, NY", GpsFormat.CITY_STATE.displayExample())
-        assertEquals("Port Washington, NY, USA", GpsFormat.CITY_STATE_COUNTRY.displayExample())
+        assertEquals("40.7128° N, 74.0060° W", GpsFormat.DECIMAL.displayExample())
+        assertEquals("40°42'46\" N, 74°0'22\" W", GpsFormat.DMS.displayExample())
+        assertEquals("New York", GpsFormat.CITY.displayExample())
+        assertEquals("New York, NY", GpsFormat.CITY_STATE.displayExample())
+        assertEquals("New York, NY, USA", GpsFormat.CITY_STATE_COUNTRY.displayExample())
+        GpsFormat.entries.forEach { format ->
+            assertFalse(format.displayExample().contains("Port Washington"))
+        }
 
         GpsFormat.entries.forEach { format ->
             val example = format.displayExample()
@@ -30,14 +33,14 @@ class LocationFormatterTest {
     }
 
     @Test
-    fun allFiveFormatsRenderPortWashington() {
+    fun allFiveFormatsRenderNewYorkSample() {
         val lat = LocationFormatter.SAMPLE_LATITUDE
         val lon = LocationFormatter.SAMPLE_LONGITUDE
-        assertEquals("40.8257° N, 73.6982° W", LocationFormatter.format(lat, lon, GpsFormat.DECIMAL, geocoder))
-        assertEquals("40°49'33\" N, 73°41'54\" W", LocationFormatter.format(lat, lon, GpsFormat.DMS, geocoder))
-        assertEquals("Port Washington", LocationFormatter.format(lat, lon, GpsFormat.CITY, geocoder))
-        assertEquals("Port Washington, NY", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE, geocoder))
-        assertEquals("Port Washington, NY, USA", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE_COUNTRY, geocoder))
+        assertEquals("40.7128° N, 74.0060° W", LocationFormatter.format(lat, lon, GpsFormat.DECIMAL, geocoder))
+        assertEquals("40°42'46\" N, 74°0'22\" W", LocationFormatter.format(lat, lon, GpsFormat.DMS, geocoder))
+        assertEquals("New York", LocationFormatter.format(lat, lon, GpsFormat.CITY, geocoder))
+        assertEquals("New York, NY", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE, geocoder))
+        assertEquals("New York, NY, USA", LocationFormatter.format(lat, lon, GpsFormat.CITY_STATE_COUNTRY, geocoder))
     }
 
     @Test

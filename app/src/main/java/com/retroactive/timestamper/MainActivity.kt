@@ -278,10 +278,10 @@ class MainActivity : ComponentActivity() {
                                 onSharePhoto = viewModel::sharePhoto,
                                 onExportPdf = { if (batchId != null) viewModel.exportPdf(batchId) },
                                 onOpenInGallery = viewModel::openPhotoInGallery,
-                                onDelete = {
+                                onDeletePhoto = { uri ->
                                     if (batchId != null) {
-                                        viewModel.deleteBatch(batchId) { deleted ->
-                                            if (deleted) navController.popBackStack()
+                                        viewModel.deleteBatchPhoto(batchId, uri) { batchRemoved ->
+                                            if (batchRemoved) navController.popBackStack()
                                         }
                                     }
                                 },

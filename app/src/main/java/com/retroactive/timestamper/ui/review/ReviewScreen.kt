@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,8 @@ import coil.compose.AsyncImage
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
+import com.retroactive.timestamper.domain.PhotoLocationDisplay
+import com.retroactive.timestamper.domain.ReviewCopy
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.TimestampFormatter
@@ -148,7 +151,7 @@ fun ReviewScreen(
                     viewModel.setShowMissingOnly(!showMissingOnly)
                     viewModel.setReviewIndex(0)
                 },
-                label = { Text("Missing Info ($missingCount)") },
+                label = { Text(ReviewCopy.issuesFound(missingCount)) },
             )
             viewModel.missingFields(current, settings).forEach { field ->
                 AmberChip(
@@ -171,7 +174,6 @@ fun ReviewScreen(
         Spacer(Modifier.height(12.dp))
         PhotoInfoEditor(
             photo = current,
-            defaultTitle = settings.customLabel,
             onLive = { viewModel.updateOverride(current.id, it) },
         )
         Spacer(Modifier.height(12.dp))
@@ -236,7 +238,6 @@ fun ReviewScreen(
 @Composable
 private fun PhotoInfoEditor(
     photo: SelectedPhoto,
-    defaultTitle: String,
     onLive: (MetadataOverride) -> Unit,
 ) {
     val resolved = StampContent.resolve(photo.metadata, photo.override)
@@ -251,9 +252,30 @@ private fun PhotoInfoEditor(
         mutableStateOf(resolved.compassDegrees?.toString().orEmpty())
     }
     var titleText by remember(photo.id) { mutableStateOf(photo.override.title.orEmpty()) }
+    var locationText by remember(photo.id) {
+        mutableStateOf(
+            PhotoLocationDisplay.cityStateCountry(
+                resolved.latitude,
+                resolved.longitude,
+                photo.override.locationLabel,
+            ),
+        )
+    }
 
     fun emit(transform: (MetadataOverride) -> MetadataOverride) {
         onLive(transform(photo.override))
+    }
+
+    fun refreshLocationFromCoordinates(latitude: Double?, longitude: Double?) {
+        locationText = PhotoLocationDisplay.cityStateCountry(latitude, longitude)
+    }
+
+    LaunchedEffect(photo.id, resolved.latitude, resolved.longitude, photo.override.locationLabel) {
+        locationText = PhotoLocationDisplay.cityStateCountry(
+            resolved.latitude,
+            resolved.longitude,
+            photo.override.locationLabel,
+        )
     }
 
     Column(
@@ -265,7 +287,7 @@ private fun PhotoInfoEditor(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Photo info", color = Slate900, fontWeight = FontWeight.SemiBold)
+        Text("Photo Details", color = Slate900, fontWeight = FontWeight.SemiBold)
         Text(photo.imported.displayName, color = Slate600, fontSize = 12.sp)
         OutlinedTextField(
             value = titleText,
@@ -273,16 +295,7 @@ private fun PhotoInfoEditor(
                 titleText = value.take(48)
                 emit { it.copy(title = titleText.trim().ifBlank { null }) }
             },
-            label = { Text("Photo Title / Label") },
-            placeholder = {
-                Text(
-                    if (defaultTitle.isBlank()) {
-                        "Optional title on stamp, e.g. Front Porch or Unit 4B"
-                    } else {
-                        "Optional title on stamp, e.g. Front Porch or Unit 4B"
-                    },
-                )
-            },
+            label = { Text("Photo Title") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -300,14 +313,32 @@ private fun PhotoInfoEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedTextField(
+            value = locationText,
+            onValueChange = { value ->
+                locationText = value
+                emit { it.copy(locationLabel = value.trim().ifBlank { null }) }
+            },
+            label = { Text("Location") },
+            placeholder = { Text("City, State, Country") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = latText,
                 onValueChange = { value ->
                     latText = value
+                    val nextLat = value.toDoubleOrNull()
                     when {
-                        value.isBlank() -> emit { it.copy(latitude = null) }
-                        value.toDoubleOrNull() != null -> emit { it.copy(latitude = value.toDouble()) }
+                        value.isBlank() -> {
+                            emit { it.copy(latitude = null, locationLabel = null) }
+                            refreshLocationFromCoordinates(null, lonText.toDoubleOrNull() ?: resolved.longitude)
+                        }
+                        nextLat != null -> {
+                            emit { it.copy(latitude = nextLat, locationLabel = null) }
+                            refreshLocationFromCoordinates(nextLat, lonText.toDoubleOrNull() ?: resolved.longitude)
+                        }
                     }
                 },
                 label = { Text("Latitude") },
@@ -318,9 +349,16 @@ private fun PhotoInfoEditor(
                 value = lonText,
                 onValueChange = { value ->
                     lonText = value
+                    val nextLon = value.toDoubleOrNull()
                     when {
-                        value.isBlank() -> emit { it.copy(longitude = null) }
-                        value.toDoubleOrNull() != null -> emit { it.copy(longitude = value.toDouble()) }
+                        value.isBlank() -> {
+                            emit { it.copy(longitude = null, locationLabel = null) }
+                            refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, null)
+                        }
+                        nextLon != null -> {
+                            emit { it.copy(longitude = nextLon, locationLabel = null) }
+                            refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, nextLon)
+                        }
                     }
                 },
                 label = { Text("Longitude") },

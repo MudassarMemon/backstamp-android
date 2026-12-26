@@ -14,6 +14,9 @@ import com.retroactive.timestamper.data.GalleryAccess
 import com.retroactive.timestamper.data.GalleryMediaRepository
 import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.data.ImportedPhoto
+import com.retroactive.timestamper.domain.BatchGalleryItem
+import com.retroactive.timestamper.domain.GalleryBatchMerge
+import com.retroactive.timestamper.domain.GalleryPickItem
 import com.retroactive.timestamper.data.PhotoImportRepository
 import com.retroactive.timestamper.data.StampSettingsRepository
 import com.retroactive.timestamper.domain.ApplyToBatch
@@ -147,6 +150,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             galleryAccess.value = galleryRepo.access()
             mediaLocationGranted.value = galleryRepo.hasMediaLocationAccess()
             galleryPhotos.value = withContext(Dispatchers.IO) { galleryRepo.loadPhotos() }
+        }
+    }
+
+    fun galleryIdsInBatch(gallery: List<GalleryPhoto>): Set<Long> {
+        val batch = photos.value.map { photo ->
+            BatchGalleryItem(GalleryBatchMerge.mediaKey(photo.imported.sourceUri.toString()))
+        }
+        val picks = gallery.map { GalleryPickItem(it.id, GalleryBatchMerge.mediaKey(it.uri.toString())) }
+        return GalleryBatchMerge.preselectedIds(batch, picks).toSet()
+    }
+
+    fun syncGallerySelection(selected: List<GalleryPhoto>, gallery: List<GalleryPhoto>) {
+        val batchItems = photos.value.map { photo ->
+            BatchGalleryItem(GalleryBatchMerge.mediaKey(photo.imported.sourceUri.toString()))
+        }
+        val picks = gallery.map { GalleryPickItem(it.id, GalleryBatchMerge.mediaKey(it.uri.toString())) }
+        val plan = GalleryBatchMerge.merge(batchItems, picks, selected.map { it.id })
+        val keptKeys = plan.keptKeys.toSet()
+        photos.value = photos.value.filter { photo ->
+            GalleryBatchMerge.mediaKey(photo.imported.sourceUri.toString()) in keptKeys
+        }
+        val toImport = plan.appendedIds.mapNotNull { id -> gallery.firstOrNull { it.id == id } }
+        if (toImport.isNotEmpty()) {
+            importUris(toImport.map { it.uri })
         }
     }
 

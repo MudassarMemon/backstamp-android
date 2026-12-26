@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.retroactive.timestamper.data.GalleryAccess
+import com.retroactive.timestamper.domain.GalleryBatchMerge
 import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Cobalt
@@ -51,19 +55,27 @@ fun GalleryPickerScreen(
     photos: List<GalleryPhoto>,
     access: GalleryAccess,
     hasMediaLocation: Boolean,
+    alreadySelectedIds: Set<Long>,
     onConfirm: (List<GalleryPhoto>) -> Unit,
     onRequestMorePhotos: () -> Unit,
     onOpenDocuments: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val selected = remember { mutableStateListOf<Long>() }
+    val selected = remember(alreadySelectedIds) { mutableStateListOf<Long>().apply { addAll(alreadySelectedIds) } }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp),
     ) {
         Text("Select Photos", color = Slate900, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+        Text(
+            "${selected.size} selected",
+            color = Cobalt,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
         Text(
             "These are gallery files, so the location stored in each photo can be read offline.",
             color = Slate600,
@@ -111,12 +123,15 @@ fun GalleryPickerScreen(
             ) {
                 items(photos, key = { it.id }) { photo ->
                     val isSelected = photo.id in selected
+                    val inBatch = photo.id in alreadySelectedIds
                     Box(
                         modifier = Modifier
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
-                                if (isSelected) selected.remove(photo.id) else selected.add(photo.id)
+                                val next = GalleryBatchMerge.toggle(selected.toList(), photo.id)
+                                selected.clear()
+                                selected.addAll(next)
                             },
                     ) {
                         AsyncImage(
@@ -143,6 +158,19 @@ fun GalleryPickerScreen(
                                 )
                             }
                         }
+                        if (inBatch) {
+                            Text(
+                                "In batch",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(6.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.Black.copy(alpha = 0.55f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -158,11 +186,10 @@ fun GalleryPickerScreen(
             }
             Button(
                 onClick = { onConfirm(photos.filter { it.id in selected }) },
-                enabled = selected.isNotEmpty(),
                 shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Cobalt),
             ) {
-                Text("Add (${selected.size})", fontWeight = FontWeight.SemiBold)
+                Text("Done (${selected.size})", fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(8.dp))

@@ -5,10 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileUpload
@@ -25,12 +28,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -58,6 +63,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Canvas.toArgb(), Canvas.toArgb()),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE),
+        )
         setContent {
             TimestamperTheme {
                 val navController = rememberNavController()
@@ -70,7 +79,25 @@ class MainActivity : ComponentActivity() {
                 val route = backStack?.destination?.route ?: "photos"
                 val showChrome = route in setOf("photos", "settings", "exports")
                 val batchRoute = route?.startsWith("batch/") == true
+                val cameraRoute = route == "camera"
                 var showPermissionRationale by remember { mutableStateOf(false) }
+
+                SideEffect {
+                    if (cameraRoute) {
+                        enableEdgeToEdge(
+                            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                        )
+                    } else {
+                        enableEdgeToEdge(
+                            statusBarStyle = SystemBarStyle.light(Canvas.toArgb(), Canvas.toArgb()),
+                            navigationBarStyle = SystemBarStyle.light(
+                                android.graphics.Color.WHITE,
+                                android.graphics.Color.WHITE,
+                            ),
+                        )
+                    }
+                }
 
                 val documentPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenMultipleDocuments(),
@@ -145,7 +172,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
-                    containerColor = Canvas,
+                    containerColor = if (cameraRoute) Color.Black else Canvas,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     snackbarHost = { SnackbarHost(snackbar) },
                     topBar = {
                         if (showChrome || route == "review" || route == "gallery" || batchRoute) {
@@ -225,8 +253,9 @@ class MainActivity : ComponentActivity() {
                                 photos = galleryPhotos,
                                 access = galleryAccess,
                                 hasMediaLocation = mediaLocationGranted,
+                                alreadySelectedIds = viewModel.galleryIdsInBatch(galleryPhotos),
                                 onConfirm = { selected ->
-                                    viewModel.importGalleryPhotos(selected)
+                                    viewModel.syncGallerySelection(selected, galleryPhotos)
                                     navController.popBackStack()
                                 },
                                 onRequestMorePhotos = {
@@ -290,6 +319,7 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("camera") {
                             CameraCaptureScreen(
+                                dateFormat = state.settings.dateFormat,
                                 onCaptured = { file, fix ->
                                     viewModel.addCapturedPhoto(file, fix)
                                     navController.popBackStack()

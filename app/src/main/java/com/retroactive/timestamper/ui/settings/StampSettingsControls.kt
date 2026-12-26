@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retroactive.timestamper.R
+import com.retroactive.timestamper.domain.BatchTitleEdit
 import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.domain.GpsFormat
 import com.retroactive.timestamper.domain.StampCorner
@@ -222,7 +223,7 @@ fun StampSettingsControls(
             text = {
                 OutlinedTextField(
                     value = draft,
-                    onValueChange = { draft = it.take(48) },
+                    onValueChange = { draft = BatchTitleEdit.sanitize(it) },
                     singleLine = true,
                     label = { Text("Batch Title") },
                     placeholder = { Text("(applies to all images in a batch)") },
@@ -230,11 +231,20 @@ fun StampSettingsControls(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onChange { s -> s.copy(customLabel = draft.trim()) }
+                    onChange { s -> s.copy(customLabel = BatchTitleEdit.save(draft)) }
                     labelDialog = false
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { labelDialog = false }) { Text("Cancel") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        draft = BatchTitleEdit.clear()
+                        onChange { s -> s.copy(customLabel = BatchTitleEdit.clear()) }
+                        labelDialog = false
+                    }) { Text("Clear") }
+                    TextButton(onClick = { labelDialog = false }) { Text("Cancel") }
+                }
+            },
         )
     }
 }

@@ -13,11 +13,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -26,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,14 +49,17 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.retroactive.timestamper.capture.CaptureFix
 import com.retroactive.timestamper.capture.CaptureTelemetry
-import com.retroactive.timestamper.domain.CompassFormatter
-import com.retroactive.timestamper.domain.GpsFormatter
+import com.retroactive.timestamper.domain.CameraHud
+import com.retroactive.timestamper.domain.DateFormatPreset
 import com.retroactive.timestamper.ui.theme.Cobalt
+import kotlinx.coroutines.delay
 import java.io.File
+import java.time.LocalDateTime
 import java.util.concurrent.Executors
 
 @Composable
 fun CameraCaptureScreen(
+    dateFormat: DateFormatPreset,
     onCaptured: (File, CaptureFix) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -61,6 +71,20 @@ fun CameraCaptureScreen(
     val executor = remember { Executors.newSingleThreadExecutor() }
     var capturing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1_000)
+        }
+    }
+    val hud = CameraHud.lines(
+        now = now,
+        dateFormat = dateFormat,
+        latitude = fix.latitude,
+        longitude = fix.longitude,
+        compassDegrees = fix.compassDegrees,
+    )
 
     DisposableEffect(Unit) {
         telemetry.start()
@@ -101,24 +125,24 @@ fun CameraCaptureScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(16.dp),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             TextButton(onClick = onClose) { Text("Close", color = Color.White) }
-            val gps = if (fix.latitude != null && fix.longitude != null) {
-                GpsFormatter.formatDecimal(fix.latitude!!, fix.longitude!!)
-            } else {
-                "Waiting for GPS…"
-            }
-            val heading = fix.compassDegrees?.let { CompassFormatter.format(it) } ?: "Waiting for compass…"
-            Text(gps, color = Color.White)
-            Text(heading, color = Color.White)
+            Text(hud.dateTime, color = Color.White)
+            Text(hud.place, color = Color.White)
+            Text(hud.coordinates, color = Color.White)
+            Text(hud.compass, color = Color.White)
             error?.let { Text(it, color = Color(0xFFFCA5A5)) }
         }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("GPS and compass are captured at shutter time", color = Color.White)

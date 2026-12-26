@@ -20,6 +20,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -55,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import com.retroactive.timestamper.domain.GridCell
+import com.retroactive.timestamper.domain.GridReorderMath
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.SelectedPhoto
@@ -181,14 +187,16 @@ private fun ReorderablePhotoGrid(
     modifier: Modifier = Modifier,
 ) {
     val gridState = rememberLazyGridState()
+    val haptic = LocalHapticFeedback.current
     val itemBounds = remember { mutableStateMapOf<String, Rect>() }
+    var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draggingId by remember { mutableStateOf<String?>(null) }
     var pointerInRoot by remember { mutableStateOf(Offset.Zero) }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         state = gridState,
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { gridCoordinates = it },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 12.dp),
@@ -208,17 +216,26 @@ private fun ReorderablePhotoGrid(
                     draggingId = photo.id
                     val bounds = itemBounds[photo.id]
                     pointerInRoot = (bounds?.topLeft ?: Offset.Zero) + start
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 onDrag = { amount ->
                     pointerInRoot += amount
-                    val targetId = itemBounds.entries.firstOrNull { (id, rect) ->
-                        id != draggingId && rect.contains(pointerInRoot)
-                    }?.key
-                    if (targetId != null) {
-                        val from = photos.indexOfFirst { it.id == draggingId }
-                        val to = photos.indexOfFirst { it.id == targetId }
-                        if (from >= 0 && to >= 0 && from != to) onMove(from, to)
+                    val from = photos.indexOfFirst { it.id == draggingId }
+                    if (from < 0) return@PhotoThumb
+                    val grid = gridCoordinates ?: return@PhotoThumb
+                    val local = pointerInRoot - grid.positionInRoot()
+                    val cells = gridState.layoutInfo.visibleItemsInfo.map { info ->
+                        GridCell(
+                            index = info.index,
+                            left = info.offset.x.toFloat(),
+                            top = info.offset.y.toFloat(),
+                            right = (info.offset.x + info.size.width).toFloat(),
+                            bottom = (info.offset.y + info.size.height).toFloat(),
+                        )
                     }
+                    val target = GridReorderMath.targetIndex(local.x, local.y, cells, from)
+                    val move = GridReorderMath.moveIndex(from, target, photos.size)
+                    if (move != null) onMove(move.first, move.second)
                 },
                 onDragEnd = { draggingId = null },
             )
@@ -242,46 +259,65 @@ private fun PhotoThumb(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .zIndex(if (dragging) 1f else 0f)
+            .zIndex(if (dragging) 2f else 0f)
             .graphicsLayer {
                 if (dragging && bounds != null) {
                     translationX = pointerInRoot.x - bounds.center.x
                     translationY = pointerInRoot.y - bounds.center.y
                     scaleX = 1.06f
                     scaleY = 1.06f
-                    shadowElevation = 12f
+                    shadowElevation = 18f
                 }
-            }
-            .clip(RoundedCornerShape(12.dp))
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .pointerInput(photo.id) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = onDragStart,
-                    onDrag = { change, amount ->
-                        change.consume()
-                        onDrag(amount)
-                    },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragEnd,
-                )
             }
             .alpha(if (photo.checked) 1f else 0.45f),
     ) {
-        AsyncImage(
-            model = photo.imported.cacheFile,
-            contentDescription = photo.imported.displayName,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Icon(
-            imageVector = Icons.Outlined.DragIndicator,
-            contentDescription = "Drag to reorder",
-            tint = Color.White,
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(4.dp)
-                .size(18.dp),
-        )
+                .fillMaxSize()
+                .clip(RoundedCornerShape(12.dp))
+                .onGloballyPositioned { onBounds(it.boundsInRoot()) }
+                .pointerInput(photo.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = onDragStart,
+                        onDrag = { change, amount ->
+                            change.consume()
+                            onDrag(amount)
+                        },
+                        onDragEnd = onDragEnd,
+                        onDragCancel = onDragEnd,
+                    )
+                },
+        ) {
+            AsyncImage(
+                model = photo.imported.cacheFile,
+                contentDescription = photo.imported.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Icon(
+                imageVector = Icons.Outlined.DragIndicator,
+                contentDescription = "Drag to reorder",
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .size(18.dp),
+            )
+            if (missing.isNotEmpty()) {
+                val label = when {
+                    missing.size > 1 -> "Missing Info"
+                    missing.contains(MissingField.GPS) -> "No Location"
+                    missing.contains(MissingField.DATE) -> "No Date"
+                    else -> "Missing Info"
+                }
+                AmberChip(
+                    text = label,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp),
+                )
+            }
+        }
         Checkbox(
             checked = photo.checked,
             onCheckedChange = { onToggle() },
@@ -295,19 +331,5 @@ private fun PhotoThumb(
                 checkmarkColor = Color.White,
             ),
         )
-        if (missing.isNotEmpty()) {
-            val label = when {
-                missing.size > 1 -> "Missing Info"
-                missing.contains(MissingField.GPS) -> "No Location"
-                missing.contains(MissingField.DATE) -> "No Date"
-                else -> "Missing Info"
-            }
-            AmberChip(
-                text = label,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(6.dp),
-            )
-        }
     }
 }

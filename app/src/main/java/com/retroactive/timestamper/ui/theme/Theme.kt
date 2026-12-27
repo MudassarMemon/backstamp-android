@@ -24,7 +24,7 @@ private val LightColors = lightColorScheme(
     surface = CardWhite,
     onBackground = Slate900,
     onSurface = Slate900,
-    outline = Border,
+    outline = Color(0xFF94A3B8),
     surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = Slate600,
     surfaceTint = Color.White,
@@ -32,7 +32,7 @@ private val LightColors = lightColorScheme(
     surfaceContainerLow = Color(0xFFF8F9FA),
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color(0xFFF1F5F9),
-    surfaceContainerHighest = Color(0xFFE5E7EB),
+    surfaceContainerHighest = Color(0xFFE2E8F0),
 )
 
 @Composable

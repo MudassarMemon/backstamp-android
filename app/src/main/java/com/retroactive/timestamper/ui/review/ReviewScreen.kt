@@ -22,10 +22,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.retroactive.timestamper.domain.DateFormatPreset
+import com.retroactive.timestamper.domain.DateTimeEditor
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.domain.OverrideField
@@ -55,7 +61,6 @@ import com.retroactive.timestamper.domain.ReviewCopy
 import com.retroactive.timestamper.domain.ReviewFilmstrip
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampSettings
-import com.retroactive.timestamper.domain.TimestampFormatter
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.SelectedPhoto
 import com.retroactive.timestamper.ui.StampProgress
@@ -68,6 +73,7 @@ import com.retroactive.timestamper.ui.theme.Border
 import com.retroactive.timestamper.ui.theme.Cobalt
 import com.retroactive.timestamper.ui.theme.Slate600
 import com.retroactive.timestamper.ui.theme.Slate900
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Composable
@@ -201,6 +207,7 @@ fun ReviewScreen(
         Spacer(Modifier.height(12.dp))
         PhotoInfoEditor(
             photo = current,
+            settings = settings,
             onLive = { viewModel.updateOverride(current.id, it) },
             onApplyToBatch = { viewModel.applyActivePhotoToBatch(current.id) },
         )
@@ -267,15 +274,15 @@ fun ReviewScreen(
 @Composable
 private fun PhotoInfoEditor(
     photo: SelectedPhoto,
+    settings: StampSettings,
     onLive: (MetadataOverride) -> Unit,
     onApplyToBatch: () -> Unit,
 ) {
     val resolved = StampContent.resolve(photo.metadata, photo.override)
     var dateText by remember(photo.id) {
-        mutableStateOf(
-            resolved.dateTimeOriginal?.let { TimestampFormatter.format(it, DateFormatPreset.ISO) } ?: "",
-        )
+        mutableStateOf(resolved.dateTimeOriginal?.let { DateTimeEditor.format(it) }.orEmpty())
     }
+    var dateError by remember(photo.id) { mutableStateOf<String?>(null) }
     var latText by remember(photo.id) { mutableStateOf(resolved.latitude?.toString().orEmpty()) }
     var lonText by remember(photo.id) { mutableStateOf(resolved.longitude?.toString().orEmpty()) }
     var headingText by remember(photo.id) {
@@ -291,6 +298,10 @@ private fun PhotoInfoEditor(
             ),
         )
     }
+    var moreDetailsOpen by remember(photo.id) { mutableStateOf(false) }
+    var showDatePicker by remember(photo.id) { mutableStateOf(false) }
+    var showTimePicker by remember(photo.id) { mutableStateOf(false) }
+    var pendingDate by remember(photo.id) { mutableStateOf<LocalDate?>(null) }
 
     fun emit(transform: (MetadataOverride) -> MetadataOverride) {
         onLive(transform(photo.override))
@@ -300,6 +311,12 @@ private fun PhotoInfoEditor(
         locationText = PhotoLocationDisplay.cityStateCountry(latitude, longitude)
     }
 
+    fun applyDateTime(dateTime: LocalDateTime) {
+        dateText = DateTimeEditor.format(dateTime)
+        dateError = null
+        emit { it.copy(dateTime = OverrideField.Value(dateTime)) }
+    }
+
     LaunchedEffect(photo.id, resolved.latitude, resolved.longitude, photo.override.locationLabel) {
         locationText = PhotoLocationDisplay.cityStateCountry(
             resolved.latitude,
@@ -307,6 +324,9 @@ private fun PhotoInfoEditor(
             photo.override.locationLabel,
         )
     }
+
+    val pickerSeed = resolved.dateTimeOriginal ?: LocalDateTime.now()
+    val moreDetailsHint = moreDetailsHint(settings, resolved.latitude, resolved.longitude, resolved.compassDegrees)
 
     Column(
         modifier = Modifier
@@ -333,14 +353,28 @@ private fun PhotoInfoEditor(
             value = dateText,
             onValueChange = { value ->
                 dateText = value
-                when {
-                    value.isBlank() -> emit { it.copy(dateTime = OverrideField.cleared()) }
-                    else -> parseIsoLocal(value)?.let { parsed -> emit { it.copy(dateTime = OverrideField.Value(parsed)) } }
+                val edit = DateTimeEditor.onTyped(value)
+                dateError = edit.error
+                when (val commit = edit.commit) {
+                    DateTimeEditor.Commit.Cleared -> emit { it.copy(dateTime = OverrideField.cleared()) }
+                    is DateTimeEditor.Commit.Value -> emit { it.copy(dateTime = OverrideField.Value(commit.dateTime)) }
+                    DateTimeEditor.Commit.None -> Unit
                 }
             },
-            label = { Text("Date & time") },
-            placeholder = { Text(DateFormatPreset.ISO.displayExample()) },
+            label = { Text("Date & Time") },
+            placeholder = { Text("December 25, 2026, 5:05 PM") },
             singleLine = true,
+            isError = dateError != null,
+            supportingText = dateError?.let { message -> { Text(message) } },
+            trailingIcon = {
+                IconButton(onClick = { showDatePicker = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.CalendarMonth,
+                        contentDescription = "Pick date and time",
+                        tint = Cobalt,
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -354,61 +388,83 @@ private fun PhotoInfoEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = latText,
-                onValueChange = { value ->
-                    latText = value
-                    val nextLat = value.toDoubleOrNull()
-                    when {
-                        value.isBlank() -> {
-                            emit { it.copy(latitude = OverrideField.cleared(), locationLabel = null) }
-                            refreshLocationFromCoordinates(null, lonText.toDoubleOrNull() ?: resolved.longitude)
-                        }
-                        nextLat != null -> {
-                            emit { it.copy(latitude = OverrideField.Value(nextLat), locationLabel = null) }
-                            refreshLocationFromCoordinates(nextLat, lonText.toDoubleOrNull() ?: resolved.longitude)
-                        }
-                    }
-                },
-                label = { Text("Latitude") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = lonText,
-                onValueChange = { value ->
-                    lonText = value
-                    val nextLon = value.toDoubleOrNull()
-                    when {
-                        value.isBlank() -> {
-                            emit { it.copy(longitude = OverrideField.cleared(), locationLabel = null) }
-                            refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, null)
-                        }
-                        nextLon != null -> {
-                            emit { it.copy(longitude = OverrideField.Value(nextLon), locationLabel = null) }
-                            refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, nextLon)
-                        }
-                    }
-                },
-                label = { Text("Longitude") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { moreDetailsOpen = !moreDetailsOpen }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("More Details", color = Slate900, fontWeight = FontWeight.SemiBold)
+                if (!moreDetailsOpen && moreDetailsHint != null) {
+                    Text(moreDetailsHint, color = Slate600, fontSize = 12.sp)
+                }
+            }
+            Icon(
+                imageVector = if (moreDetailsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = if (moreDetailsOpen) "Hide more details" else "Show more details",
+                tint = Slate600,
             )
         }
-        OutlinedTextField(
-            value = headingText,
-            onValueChange = { value ->
-                headingText = value
-                when {
-                    value.isBlank() -> emit { it.copy(compassDegrees = OverrideField.cleared()) }
-                    value.toDoubleOrNull() != null -> emit { it.copy(compassDegrees = OverrideField.Value(value.toDouble())) }
-                }
-            },
-            label = { Text("Compass heading 0–360°") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (moreDetailsOpen) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = latText,
+                    onValueChange = { value ->
+                        latText = value
+                        val nextLat = value.toDoubleOrNull()
+                        when {
+                            value.isBlank() -> {
+                                emit { it.copy(latitude = OverrideField.cleared(), locationLabel = null) }
+                                refreshLocationFromCoordinates(null, lonText.toDoubleOrNull() ?: resolved.longitude)
+                            }
+                            nextLat != null -> {
+                                emit { it.copy(latitude = OverrideField.Value(nextLat), locationLabel = null) }
+                                refreshLocationFromCoordinates(nextLat, lonText.toDoubleOrNull() ?: resolved.longitude)
+                            }
+                        }
+                    },
+                    label = { Text("Latitude") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = lonText,
+                    onValueChange = { value ->
+                        lonText = value
+                        val nextLon = value.toDoubleOrNull()
+                        when {
+                            value.isBlank() -> {
+                                emit { it.copy(longitude = OverrideField.cleared(), locationLabel = null) }
+                                refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, null)
+                            }
+                            nextLon != null -> {
+                                emit { it.copy(longitude = OverrideField.Value(nextLon), locationLabel = null) }
+                                refreshLocationFromCoordinates(latText.toDoubleOrNull() ?: resolved.latitude, nextLon)
+                            }
+                        }
+                    },
+                    label = { Text("Longitude") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            OutlinedTextField(
+                value = headingText,
+                onValueChange = { value ->
+                    headingText = value
+                    when {
+                        value.isBlank() -> emit { it.copy(compassDegrees = OverrideField.cleared()) }
+                        value.toDoubleOrNull() != null -> emit { it.copy(compassDegrees = OverrideField.Value(value.toDouble())) }
+                    }
+                },
+                label = { Text("Compass heading 0–360°") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(4.dp))
         HorizontalDivider(color = Border)
         Spacer(Modifier.height(4.dp))
@@ -425,12 +481,47 @@ private fun PhotoInfoEditor(
             Text("Apply to Batch")
         }
     }
+
+    DateThenTimePickerDialogs(
+        showDatePicker = showDatePicker,
+        showTimePicker = showTimePicker,
+        initialDate = pendingDate ?: pickerSeed.toLocalDate(),
+        initialHour = pickerSeed.hour,
+        initialMinute = pickerSeed.minute,
+        onDateConfirmed = { date ->
+            pendingDate = date
+            showDatePicker = false
+            showTimePicker = true
+        },
+        onTimeConfirmed = { hour, minute ->
+            val date = pendingDate ?: pickerSeed.toLocalDate()
+            applyDateTime(DateTimeEditor.combine(date, hour, minute))
+            pendingDate = null
+            showTimePicker = false
+        },
+        onDismissDate = {
+            showDatePicker = false
+            pendingDate = null
+        },
+        onDismissTime = {
+            showTimePicker = false
+            pendingDate = null
+        },
+    )
 }
 
-private fun parseIsoLocal(raw: String): LocalDateTime? {
-    return try {
-        LocalDateTime.parse(raw.trim().replace(' ', 'T').let { if (it.length == 16) "$it:00" else it })
-    } catch (_: Exception) {
-        TimestampFormatter.parseExifDateTime(raw)
+private fun moreDetailsHint(
+    settings: StampSettings,
+    latitude: Double?,
+    longitude: Double?,
+    compassDegrees: Double?,
+): String? {
+    val hints = mutableListOf<String>()
+    if (settings.showGps && (latitude == null || longitude == null)) {
+        hints += "Coordinates missing"
     }
+    if (settings.showCompass && compassDegrees == null) {
+        hints += "Compass missing"
+    }
+    return hints.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

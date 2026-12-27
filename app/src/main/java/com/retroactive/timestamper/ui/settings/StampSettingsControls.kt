@@ -274,7 +274,17 @@ private fun ToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
-            colors = SwitchDefaults.colors(checkedTrackColor = Cobalt),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Cobalt,
+                checkedBorderColor = Cobalt,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE2E8F0),
+                uncheckedBorderColor = Color(0xFF94A3B8),
+                disabledUncheckedThumbColor = Color.White,
+                disabledUncheckedTrackColor = Color(0xFFF1F5F9),
+                disabledUncheckedBorderColor = Color(0xFFCBD5E1),
+            ),
         )
     }
 }

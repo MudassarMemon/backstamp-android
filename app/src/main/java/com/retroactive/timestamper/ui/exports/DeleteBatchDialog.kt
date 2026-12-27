@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.retroactive.timestamper.domain.ExportSelection
 import com.retroactive.timestamper.ui.theme.Slate900
 
 @Composable
@@ -20,6 +21,31 @@ fun DeleteBatchDialog(
         text = {
             Text(
                 "Delete this batch and its $photoCount stamped copies? Your original photos won't be affected.",
+                color = Slate900,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Delete") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+fun DeleteBatchesDialog(
+    batchCount: Int,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = Color.White,
+        title = { Text(if (batchCount == 1) "Delete batch" else "Delete batches") },
+        text = {
+            Text(
+                ExportSelection.bulkDeletePrompt(batchCount),
                 color = Slate900,
             )
         },

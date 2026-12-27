@@ -34,8 +34,10 @@ import com.retroactive.timestamper.domain.MissingInfoConfirm
 import com.retroactive.timestamper.domain.StampCandidate
 import com.retroactive.timestamper.export.BatchDeleter
 import com.retroactive.timestamper.export.MediaStoreExporter
+import com.retroactive.timestamper.export.PdfOpenRequest
 import com.retroactive.timestamper.export.PdfPhoto
 import com.retroactive.timestamper.export.PdfSheetExporter
+import com.retroactive.timestamper.export.SavedPdfViewer
 import com.retroactive.timestamper.imaging.PhotoStampingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,10 +107,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val galleryPhotos = MutableStateFlow<List<GalleryPhoto>>(emptyList())
     private val galleryAccess = MutableStateFlow(GalleryAccess.NONE)
     private val mediaLocationGranted = MutableStateFlow(false)
+    private val pdfOpenRequest = MutableStateFlow<PdfOpenRequest?>(null)
 
     val galleryPhotoState: StateFlow<List<GalleryPhoto>> = galleryPhotos.asStateFlow()
     val galleryAccessState: StateFlow<GalleryAccess> = galleryAccess.asStateFlow()
     val mediaLocationState: StateFlow<Boolean> = mediaLocationGranted.asStateFlow()
+    val pdfOpenRequestState: StateFlow<PdfOpenRequest?> = pdfOpenRequest.asStateFlow()
 
     val uiState: StateFlow<AppUiState> = combine(
         photos,
@@ -135,6 +139,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun consumeMessage() {
         message.value = null
+    }
+
+    fun consumePdfOpenRequest(id: String) {
+        if (pdfOpenRequest.value?.id == id) {
+            pdfOpenRequest.value = null
+        }
+    }
+
+    fun reportPdfViewerMissing(displayName: String) {
+        message.value = UiMessage(SavedPdfViewer.savedWhereMessage(displayName))
     }
 
     fun updateSettings(transform: (StampSettings) -> StampSettings) {
@@ -371,8 +385,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 progress.value = StampProgress()
                 message.value = UiMessage("PDF saved to Documents/Retroactive Photo Timestamper.")
                 workDir.deleteRecursively()
+                val savedUri = saved.uri.toString()
+                if (SavedPdfViewer.shouldOpen(SavedPdfViewer.Outcome.Saved(savedUri, saved.displayName))) {
+                    pdfOpenRequest.value = PdfOpenRequest(
+                        id = UUID.randomUUID().toString(),
+                        uri = savedUri,
+                        displayName = saved.displayName,
+                    )
+                }
             } catch (error: Exception) {
                 progress.value = StampProgress()
+                pdfOpenRequest.value = null
                 message.value = UiMessage("PDF export failed: ${error.message}", true)
             }
         }
@@ -415,6 +438,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 message.value = UiMessage("That batch is no longer available.", true)
                 onComplete(false)
             }
+        }
+    }
+
+    fun deleteBatches(batchIds: Collection<String>, onComplete: (Int) -> Unit = {}) {
+        val ids = batchIds.distinct()
+        if (ids.isEmpty()) {
+            onComplete(0)
+            return
+        }
+        viewModelScope.launch {
+            var deleted = 0
+            ids.forEach { id ->
+                val result = withContext(Dispatchers.IO) { batchDeleter.delete(id) }
+                if (result.removedFromStore) deleted += 1
+            }
+            batches.value = batchRepo.load()
+            message.value = if (deleted > 0) {
+                val noun = if (deleted == 1) "batch" else "batches"
+                UiMessage("Deleted $deleted $noun and their stamped copies. Original photos were not changed.")
+            } else {
+                UiMessage("Those batches are no longer available.", true)
+            }
+            onComplete(deleted)
         }
     }
 

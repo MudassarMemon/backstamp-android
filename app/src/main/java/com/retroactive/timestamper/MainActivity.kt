@@ -1,6 +1,7 @@
 package com.retroactive.timestamper
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -44,6 +45,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.retroactive.timestamper.data.GalleryAccess
 import com.retroactive.timestamper.data.GalleryMediaRepository
+import com.retroactive.timestamper.export.SavedPdfViewer
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.camera.CameraCaptureScreen
 import com.retroactive.timestamper.ui.components.AppHeader
@@ -74,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 val galleryPhotos by viewModel.galleryPhotoState.collectAsStateWithLifecycle()
                 val galleryAccess by viewModel.galleryAccessState.collectAsStateWithLifecycle()
                 val mediaLocationGranted by viewModel.mediaLocationState.collectAsStateWithLifecycle()
+                val pdfOpenRequest by viewModel.pdfOpenRequestState.collectAsStateWithLifecycle()
                 val snackbar = remember { SnackbarHostState() }
                 val backStack by navController.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route ?: "photos"
@@ -138,6 +141,17 @@ class MainActivity : ComponentActivity() {
                     state.message?.let {
                         snackbar.showSnackbar(it.text)
                         viewModel.consumeMessage()
+                    }
+                }
+
+                LaunchedEffect(pdfOpenRequest?.id) {
+                    val request = pdfOpenRequest ?: return@LaunchedEffect
+                    viewModel.consumePdfOpenRequest(request.id)
+                    val intent = SavedPdfViewer.viewIntent(request.uri) ?: return@LaunchedEffect
+                    try {
+                        startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        viewModel.reportPdfViewerMissing(request.displayName)
                     }
                 }
 
@@ -280,6 +294,9 @@ class MainActivity : ComponentActivity() {
                                 onShare = viewModel::shareBatch,
                                 onSharePdf = viewModel::sharePdf,
                                 onDelete = { batchId -> viewModel.deleteBatch(batchId) },
+                                onDeleteSelected = { ids, onFinished ->
+                                    viewModel.deleteBatches(ids, onFinished)
+                                },
                             )
                         }
                         composable("review") {

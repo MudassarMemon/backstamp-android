@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -39,44 +40,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.retroactive.timestamper.data.GalleryAccess
 import com.retroactive.timestamper.data.GalleryMediaRepository
-import com.retroactive.timestamper.export.SavedPdfViewer
+import com.retroactive.timestamper.domain.ThemePreference
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.camera.CameraCaptureScreen
 import com.retroactive.timestamper.ui.components.AppHeader
+import com.retroactive.timestamper.ui.components.ThemeToggleButton
 import com.retroactive.timestamper.ui.exports.BatchViewerScreen
 import com.retroactive.timestamper.ui.exports.ExportsScreen
 import com.retroactive.timestamper.ui.gallery.GalleryPickerScreen
 import com.retroactive.timestamper.ui.photos.PhotosScreen
 import com.retroactive.timestamper.ui.review.ReviewScreen
 import com.retroactive.timestamper.ui.settings.SettingsScreen
-import com.retroactive.timestamper.ui.theme.Canvas
-import com.retroactive.timestamper.ui.theme.Cobalt
-import com.retroactive.timestamper.ui.theme.Slate600
 import com.retroactive.timestamper.ui.theme.TimestamperTheme
+import com.retroactive.timestamper.ui.theme.studioColors
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Canvas.toArgb(), Canvas.toArgb()),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE),
-        )
+        enableEdgeToEdge()
         setContent {
-            TimestamperTheme {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = ThemePreference.isDark(state.themeMode, systemDark)
+            TimestamperTheme(themeMode = state.themeMode) {
+                val colors = studioColors()
                 val navController = rememberNavController()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val galleryPhotos by viewModel.galleryPhotoState.collectAsStateWithLifecycle()
                 val galleryAccess by viewModel.galleryAccessState.collectAsStateWithLifecycle()
                 val mediaLocationGranted by viewModel.mediaLocationState.collectAsStateWithLifecycle()
-                val pdfOpenRequest by viewModel.pdfOpenRequestState.collectAsStateWithLifecycle()
                 val snackbar = remember { SnackbarHostState() }
                 val backStack by navController.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route ?: "photos"
@@ -91,13 +92,15 @@ class MainActivity : ComponentActivity() {
                             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
                             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
                         )
+                    } else if (darkTheme) {
+                        enableEdgeToEdge(
+                            statusBarStyle = SystemBarStyle.dark(colors.canvas.toArgb()),
+                            navigationBarStyle = SystemBarStyle.dark(colors.navBar.toArgb()),
+                        )
                     } else {
                         enableEdgeToEdge(
-                            statusBarStyle = SystemBarStyle.light(Canvas.toArgb(), Canvas.toArgb()),
-                            navigationBarStyle = SystemBarStyle.light(
-                                android.graphics.Color.WHITE,
-                                android.graphics.Color.WHITE,
-                            ),
+                            statusBarStyle = SystemBarStyle.light(colors.canvas.toArgb(), colors.canvas.toArgb()),
+                            navigationBarStyle = SystemBarStyle.light(colors.navBar.toArgb(), colors.navBar.toArgb()),
                         )
                     }
                 }
@@ -121,8 +124,7 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestMultiplePermissions(),
                 ) {
                     viewModel.refreshGallery()
-                    val access = GalleryMediaRepository(this).access()
-                    if (access != GalleryAccess.NONE) {
+                    if (viewModel.galleryAccessNow() != GalleryAccess.NONE) {
                         navController.navigate("gallery") { launchSingleTop = true }
                     } else {
                         documentPicker.launch(arrayOf("image/*"))
@@ -144,21 +146,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(pdfOpenRequest?.id) {
-                    val request = pdfOpenRequest ?: return@LaunchedEffect
-                    viewModel.consumePdfOpenRequest(request.id)
-                    val intent = SavedPdfViewer.viewIntent(request.uri) ?: return@LaunchedEffect
-                    try {
-                        startActivity(intent)
-                    } catch (_: ActivityNotFoundException) {
-                        viewModel.reportPdfViewerMissing(request.displayName)
+                LaunchedEffect(Unit) {
+                    viewModel.intentEvents.collectLatest { event ->
+                        val launch = if (event.chooserTitle != null) {
+                            Intent.createChooser(event.intent, event.chooserTitle)
+                        } else {
+                            event.intent
+                        }
+                        try {
+                            startActivity(launch)
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.reportIntentMissing(event)
+                        }
                     }
                 }
 
                 if (showPermissionRationale) {
                     AlertDialog(
                         onDismissRequest = { showPermissionRationale = false },
-                        containerColor = Color.White,
+                        containerColor = colors.card,
                         title = { Text("Photo and location access") },
                         text = {
                             Text(
@@ -187,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
-                    containerColor = if (cameraRoute) Color.Black else Canvas,
+                    containerColor = if (cameraRoute) Color.Black else colors.canvas,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     snackbarHost = { SnackbarHost(snackbar) },
                     topBar = {
@@ -198,29 +204,48 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     null
                                 },
+                                trailing = if (route == "photos") {
+                                    {
+                                        ThemeToggleButton(
+                                            darkTheme = darkTheme,
+                                            onToggle = { viewModel.toggleTheme(darkTheme) },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     },
                     bottomBar = {
                         if (showChrome) {
-                            NavigationBar(containerColor = Color.White) {
+                            NavigationBar(containerColor = colors.navBar) {
+                                val navigateTab: (String) -> Unit = { destination ->
+                                    navController.navigate(destination) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
                                 NavigationBarItem(
                                     selected = route == "photos",
-                                    onClick = { navController.navigate("photos") { launchSingleTop = true } },
+                                    onClick = { navigateTab("photos") },
                                     icon = { Icon(Icons.Outlined.Photo, contentDescription = "Photos") },
                                     label = { Text("Photos") },
                                     colors = navColors(),
                                 )
                                 NavigationBarItem(
                                     selected = route == "settings",
-                                    onClick = { navController.navigate("settings") { launchSingleTop = true } },
+                                    onClick = { navigateTab("settings") },
                                     icon = { Icon(Icons.Outlined.Tune, contentDescription = "Stamp Settings") },
                                     label = { Text("Stamp Settings") },
                                     colors = navColors(),
                                 )
                                 NavigationBarItem(
                                     selected = route == "exports",
-                                    onClick = { navController.navigate("exports") { launchSingleTop = true } },
+                                    onClick = { navigateTab("exports") },
                                     icon = { Icon(Icons.Outlined.FileUpload, contentDescription = "Exports") },
                                     label = { Text("Exports") },
                                     colors = navColors(),
@@ -237,10 +262,11 @@ class MainActivity : ComponentActivity() {
                         composable("photos") {
                             PhotosScreen(
                                 photos = state.photos,
+                                progress = state.progress,
                                 viewModel = viewModel,
                                 onSelectPhotos = {
-                                    val access = GalleryMediaRepository(this@MainActivity).access()
-                                    val locationOk = GalleryMediaRepository(this@MainActivity).hasMediaLocationAccess()
+                                    val access = viewModel.galleryAccessNow()
+                                    val locationOk = viewModel.hasMediaLocationNow()
                                     if (access == GalleryAccess.NONE || !locationOk) {
                                         showPermissionRationale = true
                                     } else {
@@ -305,6 +331,7 @@ class MainActivity : ComponentActivity() {
                                 settings = state.settings,
                                 reviewIndex = state.reviewIndex,
                                 progress = state.progress,
+                                geocoderReady = state.geocoderReady,
                                 viewModel = viewModel,
                                 onBack = { navController.popBackStack() },
                                 onStamped = {
@@ -319,6 +346,8 @@ class MainActivity : ComponentActivity() {
                             val batch = state.batches.firstOrNull { it.id == batchId }
                             BatchViewerScreen(
                                 batch = batch,
+                                pdfExporting = state.progress.running &&
+                                    state.progress.message.contains("PDF", ignoreCase = true),
                                 onShareAll = { if (batchId != null) viewModel.shareBatch(batchId) },
                                 onSharePhoto = viewModel::sharePhoto,
                                 onExportPdf = { if (batchId != null) viewModel.exportPdf(batchId) },
@@ -336,6 +365,7 @@ class MainActivity : ComponentActivity() {
                         composable("camera") {
                             CameraCaptureScreen(
                                 dateFormat = state.settings.dateFormat,
+                                geocoderReady = state.geocoderReady,
                                 onCaptured = { file, fix ->
                                     viewModel.addCapturedPhoto(file, fix)
                                     navController.popBackStack()
@@ -351,10 +381,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun navColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = Cobalt,
-    selectedTextColor = Cobalt,
-    indicatorColor = Color(0xFFDBEAFE),
-    unselectedIconColor = Slate600,
-    unselectedTextColor = Slate600,
-)
+private fun navColors() = studioColors().let { colors ->
+    NavigationBarItemDefaults.colors(
+        selectedIconColor = colors.cobalt,
+        selectedTextColor = colors.cobalt,
+        indicatorColor = colors.cobaltSoft,
+        unselectedIconColor = colors.muted,
+        unselectedTextColor = colors.muted,
+    )
+}

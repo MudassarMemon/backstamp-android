@@ -13,8 +13,9 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.view.Surface
 import androidx.core.content.ContextCompat
-import com.retroactive.timestamper.domain.CompassFormatter
+import com.retroactive.timestamper.domain.CompassMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,11 @@ class CaptureTelemetry(private val context: Context) : SensorEventListener, Loca
     private var hasGravity = false
     private var hasGeomagnetic = false
     private val rotationMatrix = FloatArray(9)
+    private val remappedMatrix = FloatArray(9)
     private val orientation = FloatArray(3)
+    private var displayRotation: Int = Surface.ROTATION_0
+    private var frontCamera: Boolean = false
+    private var smoothedHeading: Double? = null
 
     fun start() {
         startSensors()
@@ -54,6 +59,17 @@ class CaptureTelemetry(private val context: Context) : SensorEventListener, Loca
     }
 
     fun snapshot(): CaptureFix = _fix.value
+
+    fun setDisplayRotation(rotation: Int) {
+        displayRotation = rotation
+    }
+
+    fun setFrontCamera(front: Boolean) {
+        if (frontCamera != front) {
+            frontCamera = front
+            smoothedHeading = null
+        }
+    }
 
     private fun startSensors() {
         val rotation = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -118,9 +134,18 @@ class CaptureTelemetry(private val context: Context) : SensorEventListener, Loca
 
     private fun publishAzimuth() {
         SensorManager.getOrientation(rotationMatrix, orientation)
+        val flat = CompassMath.isFlat(orientation[1])
+        val axes = CompassMath.remapAxes(displayRotation, frontCamera, flat)
+        val matrix = if (SensorManager.remapCoordinateSystem(rotationMatrix, axes.axisX, axes.axisY, remappedMatrix)) {
+            remappedMatrix
+        } else {
+            rotationMatrix
+        }
+        SensorManager.getOrientation(matrix, orientation)
         val azimuthDeg = Math.toDegrees(orientation[0].toDouble())
-        val normalized = CompassFormatter.normalize(azimuthDeg)
-        _fix.value = _fix.value.copy(compassDegrees = normalized)
+        val smoothed = CompassMath.smooth(smoothedHeading, azimuthDeg)
+        smoothedHeading = smoothed
+        _fix.value = _fix.value.copy(compassDegrees = smoothed)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

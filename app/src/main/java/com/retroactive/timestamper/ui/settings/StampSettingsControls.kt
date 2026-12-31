@@ -23,6 +23,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,16 +49,14 @@ import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.domain.StampStyle
 import com.retroactive.timestamper.ui.components.Hairline
 import com.retroactive.timestamper.ui.components.StampPreview
-import com.retroactive.timestamper.ui.theme.Border
-import com.retroactive.timestamper.ui.theme.Cobalt
-import com.retroactive.timestamper.ui.theme.Slate600
-import com.retroactive.timestamper.ui.theme.Slate900
+import com.retroactive.timestamper.ui.theme.studioColors
 
 @Composable
 fun StampSettingsControls(
     settings: StampSettings,
     onChange: ((StampSettings) -> StampSettings) -> Unit,
 ) {
+    val colors = studioColors()
     var formatDialog by remember { mutableStateOf(false) }
     var locationDialog by remember { mutableStateOf(false) }
     var gpsDialog by remember { mutableStateOf(false) }
@@ -64,8 +67,8 @@ fun StampSettingsControls(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .border(1.dp, Border, RoundedCornerShape(16.dp)),
+            .background(colors.card)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
     ) {
         ToggleRow(
             title = "Date & Time",
@@ -104,25 +107,25 @@ fun StampSettingsControls(
         )
         Hairline()
         Column(Modifier.padding(16.dp)) {
-            Text("Text Size", color = Slate900, fontWeight = FontWeight.SemiBold)
+            Text("Text Size", color = colors.text, fontWeight = FontWeight.SemiBold)
             Slider(
                 value = settings.textSize,
                 onValueChange = { value -> onChange { s -> s.copy(textSize = value) } },
                 colors = androidx.compose.material3.SliderDefaults.colors(
-                    thumbColor = Cobalt,
-                    activeTrackColor = Cobalt,
+                    thumbColor = colors.cobalt,
+                    activeTrackColor = colors.cobalt,
                 ),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Small", color = Slate600, fontSize = 12.sp)
-                Text("Medium", color = Slate600, fontSize = 12.sp)
-                Text("Large", color = Slate600, fontSize = 12.sp)
+                Text("Small", color = colors.muted, fontSize = 12.sp)
+                Text("Medium", color = colors.muted, fontSize = 12.sp)
+                Text("Large", color = colors.muted, fontSize = 12.sp)
             }
         }
         Hairline()
         Column(Modifier.padding(16.dp)) {
-            Text("Placement", color = Slate900, fontWeight = FontWeight.SemiBold)
-            Text("Choose stamp position", color = Slate600, fontSize = 13.sp)
+            Text("Placement", color = colors.text, fontWeight = FontWeight.SemiBold)
+            Text("Choose stamp position", color = colors.muted, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))
             PlacementGrid(selected = settings.corner) { corner ->
                 onChange { s -> s.copy(corner = corner) }
@@ -159,12 +162,12 @@ fun StampSettingsControls(
     if (gpsDialog) {
         AlertDialog(
             onDismissRequest = { gpsDialog = false },
-            containerColor = Color.White,
+            containerColor = colors.card,
             title = { Text("Compass") },
             text = {
                 Text(
                     "If a photo has compass direction, it is stamped when Compass is on. Photos without a heading are left unchanged.",
-                    color = Slate600,
+                    color = colors.muted,
                 )
             },
             confirmButton = { TextButton(onClick = { gpsDialog = false }) { Text("Done") } },
@@ -173,7 +176,7 @@ fun StampSettingsControls(
     if (styleDialog) {
         AlertDialog(
             onDismissRequest = { styleDialog = false },
-            containerColor = Color.White,
+            containerColor = colors.card,
             title = { Text("Stamp style") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,7 +188,7 @@ fun StampSettingsControls(
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) Cobalt else Border,
+                                    color = if (selected) colors.cobalt else colors.border,
                                     shape = RoundedCornerShape(12.dp),
                                 )
                                 .clickable {
@@ -206,7 +209,7 @@ fun StampSettingsControls(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = style.label,
-                                color = if (selected) Cobalt else Slate900,
+                                color = if (selected) colors.cobalt else colors.text,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 fontSize = 13.sp,
                             )
@@ -221,7 +224,7 @@ fun StampSettingsControls(
         var draft by remember { mutableStateOf(settings.customLabel) }
         AlertDialog(
             onDismissRequest = { labelDialog = false },
-            containerColor = Color.White,
+            containerColor = colors.card,
             title = { Text("Batch Title") },
             text = {
                 OutlinedTextField(
@@ -260,6 +263,7 @@ private fun ToggleRow(
     onChecked: (Boolean) -> Unit,
     onClick: (() -> Unit)? = null,
 ) {
+    val colors = studioColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -268,22 +272,22 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Slate900, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Slate600, fontSize = 13.sp)
+            Text(title, color = colors.text, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = colors.muted, fontSize = 13.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Cobalt,
-                checkedBorderColor = Cobalt,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE2E8F0),
-                uncheckedBorderColor = Color(0xFF94A3B8),
-                disabledUncheckedThumbColor = Color.White,
-                disabledUncheckedTrackColor = Color(0xFFF1F5F9),
-                disabledUncheckedBorderColor = Color(0xFFCBD5E1),
+                checkedThumbColor = colors.onCobalt,
+                checkedTrackColor = colors.cobalt,
+                checkedBorderColor = colors.cobalt,
+                uncheckedThumbColor = colors.switchUncheckedThumb,
+                uncheckedTrackColor = colors.switchUncheckedTrack,
+                uncheckedBorderColor = colors.switchUncheckedBorder,
+                disabledUncheckedThumbColor = colors.switchUncheckedThumb,
+                disabledUncheckedTrackColor = colors.placeholder,
+                disabledUncheckedBorderColor = colors.border,
             ),
         )
     }
@@ -291,6 +295,7 @@ private fun ToggleRow(
 
 @Composable
 private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val colors = studioColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,10 +304,10 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Slate900, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Slate600, fontSize = 13.sp)
+            Text(title, color = colors.text, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = colors.muted, fontSize = 13.sp)
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Slate600)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = colors.muted)
     }
 }
 
@@ -321,7 +326,7 @@ private fun PlacementGrid(selected: StampCorner, onSelect: (StampCorner) -> Unit
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { corner ->
-                    CornerCell(selected == corner) { onSelect(corner) }
+                    CornerCell(corner, selected == corner) { onSelect(corner) }
                 }
             }
         }
@@ -329,15 +334,36 @@ private fun PlacementGrid(selected: StampCorner, onSelect: (StampCorner) -> Unit
 }
 
 @Composable
-private fun CornerCell(selected: Boolean, onClick: () -> Unit) {
+private fun CornerCell(corner: StampCorner, selected: Boolean, onClick: () -> Unit) {
+    val colors = studioColors()
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .semantics {
+                contentDescription = corner.talkBackLabel()
+                this.selected = selected
+                role = Role.Button
+            }
             .size(36.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Cobalt else Color.White)
-            .border(1.dp, if (selected) Cobalt else Border, RoundedCornerShape(8.dp))
+            .background(if (selected) colors.cobalt else colors.card)
+            .border(1.dp, if (selected) colors.cobalt else colors.border, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
     )
+}
+
+private fun StampCorner.talkBackLabel(): String {
+    return when (this) {
+        StampCorner.TOP_LEFT -> "Top left"
+        StampCorner.TOP_CENTER -> "Top center"
+        StampCorner.TOP_RIGHT -> "Top right"
+        StampCorner.MIDDLE_LEFT -> "Middle left"
+        StampCorner.CENTER -> "Center"
+        StampCorner.MIDDLE_RIGHT -> "Middle right"
+        StampCorner.BOTTOM_LEFT -> "Bottom left"
+        StampCorner.BOTTOM_CENTER -> "Bottom center"
+        StampCorner.BOTTOM_RIGHT -> "Bottom right"
+    }
 }
 
 @Composable
@@ -348,16 +374,17 @@ private fun <T> ChoiceDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = studioColors()
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = colors.card,
         title = { Text(title) },
         text = {
             Column {
                 options.forEach { (value, label) ->
                     Text(
                         text = label,
-                        color = if (value == selected) Cobalt else Slate900,
+                        color = if (value == selected) colors.cobalt else colors.text,
                         fontWeight = if (value == selected) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier
                             .fillMaxWidth()

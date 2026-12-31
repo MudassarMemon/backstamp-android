@@ -16,11 +16,9 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.retroactive.timestamper.domain.DateTimeEditor
-import com.retroactive.timestamper.ui.theme.Cobalt
-import com.retroactive.timestamper.ui.theme.Slate900
+import com.retroactive.timestamper.ui.theme.studioColors
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,6 +34,7 @@ fun DateThenTimePickerDialogs(
     onDismissDate: () -> Unit,
     onDismissTime: () -> Unit,
 ) {
+    val colors = studioColors()
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = DateTimeEditor.utcMillisForPicker(initialDate),
@@ -49,24 +48,24 @@ fun DateThenTimePickerDialogs(
                         onDateConfirmed(DateTimeEditor.localDateFromPickerUtcMillis(millis))
                     },
                     enabled = datePickerState.selectedDateMillis != null,
-                ) { Text("Next", color = Cobalt) }
+                ) { Text("Next", color = colors.cobalt) }
             },
             dismissButton = {
-                TextButton(onClick = onDismissDate) { Text("Cancel", color = Cobalt) }
+                TextButton(onClick = onDismissDate) { Text("Cancel", color = colors.cobalt) }
             },
-            colors = DatePickerDefaults.colors(containerColor = Color.White),
+            colors = DatePickerDefaults.colors(containerColor = colors.card),
         ) {
             DatePicker(
                 state = datePickerState,
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 colors = DatePickerDefaults.colors(
-                    containerColor = Color.White,
-                    selectedDayContainerColor = Cobalt,
-                    selectedDayContentColor = Color.White,
-                    todayDateBorderColor = Cobalt,
-                    todayContentColor = Cobalt,
-                    selectedYearContainerColor = Cobalt,
-                    currentYearContentColor = Cobalt,
+                    containerColor = colors.card,
+                    selectedDayContainerColor = colors.cobalt,
+                    selectedDayContentColor = colors.onCobalt,
+                    todayDateBorderColor = colors.cobalt,
+                    todayContentColor = colors.cobalt,
+                    selectedYearContainerColor = colors.cobalt,
+                    currentYearContentColor = colors.cobalt,
                 ),
             )
         }
@@ -80,29 +79,29 @@ fun DateThenTimePickerDialogs(
         )
         AlertDialog(
             onDismissRequest = onDismissTime,
-            containerColor = Color.White,
-            title = { Text("Select time", color = Slate900) },
+            containerColor = colors.card,
+            title = { Text("Select time", color = colors.text) },
             text = {
                 TimePicker(
                     state = timePickerState,
                     modifier = Modifier.padding(top = 8.dp),
                     colors = TimePickerDefaults.colors(
-                        clockDialColor = Color(0xFFF1F5F9),
-                        selectorColor = Cobalt,
-                        periodSelectorSelectedContainerColor = Cobalt,
-                        periodSelectorSelectedContentColor = Color.White,
-                        timeSelectorSelectedContainerColor = Color(0xFFDBEAFE),
-                        timeSelectorSelectedContentColor = Cobalt,
+                        clockDialColor = colors.placeholder,
+                        selectorColor = colors.cobalt,
+                        periodSelectorSelectedContainerColor = colors.cobalt,
+                        periodSelectorSelectedContentColor = colors.onCobalt,
+                        timeSelectorSelectedContainerColor = colors.cobaltSoft,
+                        timeSelectorSelectedContentColor = colors.cobalt,
                     ),
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = { onTimeConfirmed(timePickerState.hour, timePickerState.minute) },
-                ) { Text("OK", color = Cobalt) }
+                ) { Text("OK", color = colors.cobalt) }
             },
             dismissButton = {
-                TextButton(onClick = onDismissTime) { Text("Cancel", color = Cobalt) }
+                TextButton(onClick = onDismissTime) { Text("Cancel", color = colors.cobalt) }
             },
         )
     }

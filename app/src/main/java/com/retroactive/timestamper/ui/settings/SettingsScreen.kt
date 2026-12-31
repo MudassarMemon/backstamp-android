@@ -21,8 +21,7 @@ import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampSettings
 import com.retroactive.timestamper.ui.components.SectionLabel
 import com.retroactive.timestamper.ui.components.StampPreview
-import com.retroactive.timestamper.ui.theme.Slate600
-import com.retroactive.timestamper.ui.theme.Slate900
+import com.retroactive.timestamper.ui.theme.studioColors
 import java.time.LocalDateTime
 
 @Composable
@@ -30,6 +29,7 @@ fun SettingsScreen(
     settings: StampSettings,
     onChange: ((StampSettings) -> StampSettings) -> Unit,
 ) {
+    val colors = studioColors()
     val sample = PhotoMetadata(
         dateTimeOriginal = LocalDateTime.of(2026, 12, 25, 14, 55),
         offset = java.time.ZoneOffset.of("-05:00"),
@@ -53,7 +53,7 @@ fun SettingsScreen(
     ) {
         SectionLabel("Stamp Settings", "Customize how timestamps appear")
         Spacer(Modifier.height(16.dp))
-        Text("Live Preview", color = Slate900, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text("Live Preview", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Spacer(Modifier.height(8.dp))
         StampPreview(
             model = R.drawable.sample_house,
@@ -65,13 +65,13 @@ fun SettingsScreen(
             contentDescription = "Sample house with live stamp preview",
         )
         Spacer(Modifier.height(6.dp))
-        Text("Sample photo updates as you change settings.", color = Slate600, fontSize = 12.sp)
+        Text("Sample photo updates as you change settings.", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
         StampSettingsControls(settings = settings, onChange = onChange)
         Spacer(Modifier.height(16.dp))
         Text(
             "City names come from GeoNames (CC BY 4.0) and stay on this device.",
-            color = Slate600,
+            color = colors.muted,
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(24.dp))

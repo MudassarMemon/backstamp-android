@@ -1,0 +1,12 @@
+# GitGuardian / ggshield ignore rules for this repository.
+# The GitHub check run scans every commit in a pull request. Inline `ggignore`
+# comments are the mechanism GitGuardian documents as also applying on the
+# dashboard. `.gitguardian.yaml` ignored-matches apply to ggshield scans;
+# dashboard incidents can still appear until they are ignored there.
+version: 2
+secret:
+  ignored-matches:
+    - name: Release signing reads store password from gitignored keystore.properties or env
+      match: storePass
+    - name: Release signing reads key password from gitignored keystore.properties or env
+      match: keyPass

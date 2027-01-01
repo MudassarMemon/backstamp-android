@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.retroactive.timestamper"
+    namespace = "com.backstamp.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.retroactive.timestamper"
+        applicationId = "com.backstamp.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

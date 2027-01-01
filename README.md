@@ -55,9 +55,9 @@ Checking each photo's details, editing the date, time, and location, and confirm
 <p align="center"><img src="docs/wireframes/03-review-stamp.png" width="1000" alt="Review screen, more details, date picker, time picker, missing info badges, and missing info alert"></p>
 
 ### 4. Stamp Settings
-Live preview, stamp toggles, text size, placement, and the date format and stamp style pickers, in light and dark mode.
+Live preview, stamp toggles, text size, placement, and the stamp style and date format pickers, in light and dark mode.
 
-<p align="center"><img src="docs/wireframes/04-stamp-settings.png" width="1000" alt="Stamp settings top, style and placement, date format picker, stamp style picker, and dark mode"></p>
+<p align="center"><img src="docs/wireframes/04-stamp-settings.png" width="1000" alt="Stamp settings top, style and placement, stamp style picker, date format picker, and dark mode"></p>
 
 ### 5. Exports
 The list of stamped batches, selection mode, and delete confirmation.

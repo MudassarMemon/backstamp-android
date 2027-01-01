@@ -15,7 +15,7 @@ Store `upload-keystore.jks` offline (password manager + encrypted backup). Losin
 
 ## 2. Local release signing
 
-Copy `keystore.properties.example` to `keystore.properties` (gitignored) or export:
+Copy `keystore.properties.example` to `keystore.properties` (gitignored), add the store and key passwords there, or export:
 
 - `BACKSTAMP_STORE_FILE`
 - `BACKSTAMP_STORE_PASSWORD`

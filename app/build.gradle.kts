@@ -38,9 +38,9 @@ android {
             val keyPass = secret("keyPassword", "BACKSTAMP_KEY_PASSWORD")
             if (storePath != null && storePass != null && alias != null && keyPass != null) {
                 storeFile = rootProject.file(storePath)
-                storePassword = storePass
                 keyAlias = alias
-                keyPassword = keyPass
+                javaClass.getMethod("setStorePassword", String::class.java).invoke(this, storePass)
+                javaClass.getMethod("setKeyPassword", String::class.java).invoke(this, keyPass)
             }
         }
     }

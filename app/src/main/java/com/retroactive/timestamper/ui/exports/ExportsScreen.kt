@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,11 +49,7 @@ import coil.compose.AsyncImage
 import com.retroactive.timestamper.data.ExportBatchRecord
 import com.retroactive.timestamper.domain.ExportSelection
 import com.retroactive.timestamper.ui.components.SectionLabel
-import com.retroactive.timestamper.ui.theme.Border
-import com.retroactive.timestamper.ui.theme.Cobalt
-import com.retroactive.timestamper.ui.theme.CobaltSoft
-import com.retroactive.timestamper.ui.theme.Slate600
-import com.retroactive.timestamper.ui.theme.Slate900
+import com.retroactive.timestamper.ui.theme.studioColors
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -67,6 +62,7 @@ fun ExportsScreen(
     onDelete: (String) -> Unit,
     onDeleteSelected: (Collection<String>, onFinished: (Int) -> Unit) -> Unit = { _, done -> done(0) },
 ) {
+    val colors = studioColors()
     var pendingDelete by remember { mutableStateOf<ExportBatchRecord?>(null) }
     var pendingBulkDelete by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf(ExportSelection()) }
@@ -118,13 +114,13 @@ fun ExportsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Border, RoundedCornerShape(16.dp))
+                    .background(colors.card)
+                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                     .padding(24.dp),
             ) {
                 Text(
                     "Stamped copies land in Pictures/Retroactive Photo Timestamper. Batches stay on this device.",
-                    color = Slate600,
+                    color = colors.muted,
                 )
             }
         } else {
@@ -152,7 +148,7 @@ fun ExportsScreen(
                 item {
                     Text(
                         "Batches are stored locally and can be re-exported.",
-                        color = Slate600,
+                        color = colors.muted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -195,18 +191,19 @@ private fun SelectionBar(
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val colors = studioColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .border(1.dp, Border, RoundedCornerShape(16.dp))
+            .background(colors.card)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "${selection.count} selected",
-            color = Slate900,
+            color = colors.text,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
@@ -236,13 +233,14 @@ private fun BatchCard(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
 ) {
+    val colors = studioColors()
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) CobaltSoft else Color.White)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Cobalt else Border, shape)
+            .background(if (selected) colors.cobaltSoft else colors.card)
+            .border(if (selected) 2.dp else 1.dp, if (selected) colors.cobalt else colors.border, shape)
             .combinedClickable(
                 onClick = { if (selecting) onToggle() else onViewBatch() },
                 onLongClick = onLongPress,
@@ -260,10 +258,10 @@ private fun BatchCard(
         BatchThumbnail(batch)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(timeLabel, color = Slate900, fontWeight = FontWeight.SemiBold)
+            Text(timeLabel, color = colors.text, fontWeight = FontWeight.SemiBold)
             Text(
                 "${batch.photoCount} photos · ${batch.formatSummary}",
-                color = Slate600,
+                color = colors.muted,
                 fontSize = 13.sp,
             )
             if (!selecting) {
@@ -283,10 +281,10 @@ private fun BatchCard(
         if (!selecting) {
             Column {
                 IconButton(onClick = onShare) {
-                    Icon(Icons.Outlined.Share, contentDescription = "Share batch", tint = Slate900)
+                    Icon(Icons.Outlined.Share, contentDescription = "Share batch", tint = colors.text)
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete batch", tint = Slate900)
+                    Icon(Icons.Outlined.Delete, contentDescription = "Delete batch", tint = colors.text)
                 }
             }
         }
@@ -295,6 +293,7 @@ private fun BatchCard(
 
 @Composable
 private fun BatchThumbnail(batch: ExportBatchRecord) {
+    val colors = studioColors()
     val photos = batch.photos
     if (photos.size <= 1) {
         AsyncImage(
@@ -304,7 +303,7 @@ private fun BatchThumbnail(batch: ExportBatchRecord) {
             modifier = Modifier
                 .size(72.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFE2E8F0)),
+                .background(colors.placeholder),
         )
         return
     }
@@ -330,8 +329,8 @@ private fun BatchThumbnail(batch: ExportBatchRecord) {
                     .size(72.dp)
                     .shadow(2.dp, thumbShape)
                     .clip(thumbShape)
-                    .border(2.dp, Color.White, thumbShape)
-                    .background(Color(0xFFE2E8F0)),
+                    .border(2.dp, colors.card, thumbShape)
+                    .background(colors.placeholder),
             )
         }
     }

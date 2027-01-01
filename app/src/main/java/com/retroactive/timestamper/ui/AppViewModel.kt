@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.retroactive.timestamper.TimestamperApplication
 import com.retroactive.timestamper.capture.CaptureFix
 import com.retroactive.timestamper.capture.CapturedPhotoWriter
 import com.retroactive.timestamper.data.BatchIndexRepository
@@ -14,35 +15,41 @@ import com.retroactive.timestamper.data.GalleryAccess
 import com.retroactive.timestamper.data.GalleryMediaRepository
 import com.retroactive.timestamper.data.GalleryPhoto
 import com.retroactive.timestamper.data.ImportedPhoto
-import com.retroactive.timestamper.domain.BatchGalleryItem
-import com.retroactive.timestamper.domain.GalleryBatchMerge
-import com.retroactive.timestamper.domain.ImportDedupe
-import com.retroactive.timestamper.domain.GalleryPickItem
 import com.retroactive.timestamper.data.PhotoImportRepository
 import com.retroactive.timestamper.data.StampSettingsRepository
+import com.retroactive.timestamper.data.ThemePreferenceRepository
 import com.retroactive.timestamper.domain.ApplyToBatch
+import com.retroactive.timestamper.domain.BatchGalleryItem
 import com.retroactive.timestamper.domain.BatchPhotoDetails
+import com.retroactive.timestamper.domain.GalleryBatchMerge
+import com.retroactive.timestamper.domain.GalleryPickItem
+import com.retroactive.timestamper.domain.ImportDedupe
 import com.retroactive.timestamper.domain.MetadataOverride
 import com.retroactive.timestamper.domain.MissingField
+import com.retroactive.timestamper.domain.MissingInfoConfirm
 import com.retroactive.timestamper.domain.MissingMetadataPolicy
 import com.retroactive.timestamper.domain.PhotoBatchOps
 import com.retroactive.timestamper.domain.PhotoMetadata
+import com.retroactive.timestamper.domain.StampCandidate
 import com.retroactive.timestamper.domain.StampContent
 import com.retroactive.timestamper.domain.StampDecision
 import com.retroactive.timestamper.domain.StampSettings
-import com.retroactive.timestamper.domain.MissingInfoConfirm
-import com.retroactive.timestamper.domain.StampCandidate
+import com.retroactive.timestamper.domain.ThemeMode
+import com.retroactive.timestamper.domain.ThemePreference
 import com.retroactive.timestamper.export.BatchDeleter
 import com.retroactive.timestamper.export.MediaStoreExporter
-import com.retroactive.timestamper.export.PdfOpenRequest
 import com.retroactive.timestamper.export.PdfPhoto
 import com.retroactive.timestamper.export.PdfSheetExporter
 import com.retroactive.timestamper.export.SavedPdfViewer
 import com.retroactive.timestamper.imaging.PhotoStampingEngine
+import com.retroactive.timestamper.ui.photos.ThumbnailCache
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -83,6 +90,8 @@ data class AppUiState(
     val progress: StampProgress = StampProgress(),
     val message: UiMessage? = null,
     val reviewIndex: Int = 0,
+    val geocoderReady: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 ) {
     val checkedPhotos: List<SelectedPhoto> get() = photos.filter { it.checked }
     val checkedCount: Int get() = checkedPhotos.size
@@ -90,6 +99,7 @@ data class AppUiState(
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepo = StampSettingsRepository(application)
+    private val themeRepo = ThemePreferenceRepository(application)
     private val batchRepo = BatchIndexRepository(application)
     private val importer = PhotoImportRepository(application)
     private val galleryRepo = GalleryMediaRepository(application)
@@ -97,37 +107,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val mediaStore = MediaStoreExporter(application)
     private val batchDeleter = BatchDeleter(batchRepo, mediaStore::deleteOwnedExport)
     private val pdfExporter = PdfSheetExporter()
+    private val timestamperApp = application as TimestamperApplication
 
     private val photos = MutableStateFlow<List<SelectedPhoto>>(emptyList())
-    private val batches = MutableStateFlow(batchRepo.load())
+    private val batches = MutableStateFlow<List<ExportBatchRecord>>(emptyList())
     private val progress = MutableStateFlow(StampProgress())
     private val message = MutableStateFlow<UiMessage?>(null)
     private val reviewIndex = MutableStateFlow(0)
     private val settingsState = MutableStateFlow(StampSettings())
+    private val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     private val galleryPhotos = MutableStateFlow<List<GalleryPhoto>>(emptyList())
     private val galleryAccess = MutableStateFlow(GalleryAccess.NONE)
     private val mediaLocationGranted = MutableStateFlow(false)
-    private val pdfOpenRequest = MutableStateFlow<PdfOpenRequest?>(null)
+    private val intents = MutableSharedFlow<UiIntentEvent>(extraBufferCapacity = 8)
 
     val galleryPhotoState: StateFlow<List<GalleryPhoto>> = galleryPhotos.asStateFlow()
     val galleryAccessState: StateFlow<GalleryAccess> = galleryAccess.asStateFlow()
     val mediaLocationState: StateFlow<Boolean> = mediaLocationGranted.asStateFlow()
-    val pdfOpenRequestState: StateFlow<PdfOpenRequest?> = pdfOpenRequest.asStateFlow()
+    val intentEvents: SharedFlow<UiIntentEvent> = intents.asSharedFlow()
+    val geocoderReady: StateFlow<Boolean> = timestamperApp.geocoderReady
 
     val uiState: StateFlow<AppUiState> = combine(
         photos,
         settingsState,
         batches,
         progress,
-        combine(message, reviewIndex) { msg, index -> msg to index },
+        combine(message, reviewIndex, timestamperApp.geocoderReady, themeMode) { msg, index, geocoder, theme ->
+            Quad(msg, index, geocoder, theme)
+        },
     ) { photoList, settings, batchList, stampProgress, extra ->
         AppUiState(
             photos = photoList,
             settings = settings,
             batches = batchList,
             progress = stampProgress,
-            message = extra.first,
-            reviewIndex = extra.second,
+            message = extra.message,
+            reviewIndex = extra.reviewIndex,
+            geocoderReady = extra.geocoderReady,
+            themeMode = extra.themeMode,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
 
@@ -135,25 +152,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepo.settings.collect { settingsState.value = it }
         }
+        viewModelScope.launch {
+            themeRepo.mode.collect { themeMode.value = it }
+        }
+        viewModelScope.launch {
+            batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
+        }
     }
 
     fun consumeMessage() {
         message.value = null
     }
 
-    fun consumePdfOpenRequest(id: String) {
-        if (pdfOpenRequest.value?.id == id) {
-            pdfOpenRequest.value = null
-        }
-    }
-
     fun reportPdfViewerMissing(displayName: String) {
         message.value = UiMessage(SavedPdfViewer.savedWhereMessage(displayName))
+    }
+
+    fun reportIntentMissing(event: UiIntentEvent) {
+        if (event.pdfDisplayName != null) {
+            reportPdfViewerMissing(event.pdfDisplayName)
+        } else {
+            message.value = UiMessage(event.missingMessage, true)
+        }
     }
 
     fun updateSettings(transform: (StampSettings) -> StampSettings) {
         viewModelScope.launch { settingsRepo.update(transform) }
     }
+
+    fun toggleTheme(currentlyDark: Boolean) {
+        viewModelScope.launch {
+            themeRepo.setMode(ThemePreference.toggle(currentlyDark))
+        }
+    }
+
+    fun galleryAccessNow(): GalleryAccess = galleryRepo.access()
+
+    fun hasMediaLocationNow(): Boolean = galleryRepo.hasMediaLocationAccess()
 
     fun refreshGallery() {
         viewModelScope.launch {
@@ -178,9 +213,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val picks = gallery.map { GalleryPickItem(it.id, GalleryBatchMerge.mediaKey(it.uri.toString())) }
         val plan = GalleryBatchMerge.merge(batchItems, picks, selected.map { it.id })
         val keptKeys = plan.keptKeys.toSet()
-        photos.value = photos.value.filter { photo ->
-            GalleryBatchMerge.mediaKey(photo.imported.sourceUri.toString()) in keptKeys
+        val kept = mutableListOf<SelectedPhoto>()
+        val removed = mutableListOf<SelectedPhoto>()
+        photos.value.forEach { photo ->
+            if (GalleryBatchMerge.mediaKey(photo.imported.sourceUri.toString()) in keptKeys) {
+                kept += photo
+            } else {
+                removed += photo
+            }
         }
+        photos.value = kept
+        discardCached(removed)
         val toImport = plan.appendedIds.mapNotNull { id -> gallery.firstOrNull { it.id == id } }
         if (toImport.isNotEmpty()) {
             importUris(toImport.map { it.uri })
@@ -240,12 +283,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removePhoto(id: String) {
+        val removed = photos.value.filter { it.id == id }
         photos.value = photos.value.filterNot { it.id == id }
+        discardCached(removed)
     }
 
     fun clearPhotos() {
+        val removed = photos.value
         photos.value = emptyList()
         reviewIndex.value = 0
+        discardCached(removed)
+        ThumbnailCache.clear()
     }
 
     fun setReviewIndex(index: Int) {
@@ -284,6 +332,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
 
     fun stampBatch(onComplete: (String?) -> Unit) {
+        if (progress.value.running) {
+            onComplete(null)
+            return
+        }
         val currentPhotos = photos.value.filter { it.checked }
         val settings = settingsState.value
         if (currentPhotos.isEmpty()) {
@@ -291,6 +343,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onComplete(null)
             return
         }
+        progress.value = StampProgress(true, 0, currentPhotos.size, "Stamping…")
         viewModelScope.launch {
             val stampable = currentPhotos.filter { planFor(it, settings).decision == StampDecision.STAMP }
             if (stampable.isEmpty()) {
@@ -342,8 +395,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     photos = saved,
                 )
                 withContext(Dispatchers.IO) { batchRepo.upsert(record) }
-                batches.value = batchRepo.load()
+                batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
+                val finished = photos.value
                 photos.value = emptyList()
+                discardCached(finished)
+                ThumbnailCache.clear()
                 progress.value = StampProgress()
                 message.value = UiMessage("Saved ${saved.size} stamped photo(s) to Pictures/Retroactive Photo Timestamper.")
                 onComplete(batchId)
@@ -352,18 +408,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 message.value = UiMessage("Stamping failed: ${error.message}", true)
                 onComplete(null)
             } finally {
-                workDir.deleteRecursively()
+                withContext(Dispatchers.IO) { workDir.deleteRecursively() }
             }
         }
     }
 
     fun exportPdf(batchId: String) {
+        if (progress.value.running) return
         val batch = batches.value.firstOrNull { it.id == batchId } ?: return
+        progress.value = StampProgress(true, 0, batch.photoCount, "Building PDF…")
         viewModelScope.launch {
-            progress.value = StampProgress(true, 0, batch.photoCount, "Building PDF…")
+            val context = getApplication<Application>()
+            val workDir = File(context.cacheDir, "pdf/${batch.id}").apply { mkdirs() }
             try {
-                val context = getApplication<Application>()
-                val workDir = File(context.cacheDir, "pdf/${batch.id}").apply { mkdirs() }
                 val pdfPhotos = withContext(Dispatchers.IO) {
                     batch.photos.mapIndexed { index, photo ->
                         val copy = File(workDir, "page_$index")
@@ -381,22 +438,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val saved = withContext(Dispatchers.IO) { mediaStore.savePdf(pdfFile, name) }
                 val updated = batch.copy(pdfUri = saved.uri.toString(), pdfName = saved.displayName)
                 withContext(Dispatchers.IO) { batchRepo.upsert(updated) }
-                batches.value = batchRepo.load()
+                batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
                 progress.value = StampProgress()
                 message.value = UiMessage("PDF saved to Documents/Retroactive Photo Timestamper.")
-                workDir.deleteRecursively()
                 val savedUri = saved.uri.toString()
                 if (SavedPdfViewer.shouldOpen(SavedPdfViewer.Outcome.Saved(savedUri, saved.displayName))) {
-                    pdfOpenRequest.value = PdfOpenRequest(
-                        id = UUID.randomUUID().toString(),
-                        uri = savedUri,
-                        displayName = saved.displayName,
-                    )
+                    val intent = SavedPdfViewer.viewIntent(savedUri)
+                    if (intent != null) {
+                        intents.emit(
+                            UiIntentEvent(
+                                id = UUID.randomUUID().toString(),
+                                intent = intent,
+                                missingMessage = SavedPdfViewer.savedWhereMessage(saved.displayName),
+                                pdfDisplayName = saved.displayName,
+                            ),
+                        )
+                    }
                 }
             } catch (error: Exception) {
                 progress.value = StampProgress()
-                pdfOpenRequest.value = null
                 message.value = UiMessage("PDF export failed: ${error.message}", true)
+            } finally {
+                withContext(Dispatchers.IO) { workDir.deleteRecursively() }
             }
         }
     }
@@ -408,11 +471,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             type = "image/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        getApplication<Application>().startActivity(
-            Intent.createChooser(intent, "Share stamped photos").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        emitIntent(intent, "Share stamped photos", "No app could share these photos.")
     }
 
     fun sharePhoto(uri: String, mimeType: String) {
@@ -420,17 +480,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             type = mimeType.ifBlank { "image/*" }
             putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        getApplication<Application>().startActivity(
-            Intent.createChooser(intent, "Share stamped photo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        emitIntent(intent, "Share stamped photo", "No app could share this photo.")
     }
 
     fun deleteBatch(batchId: String, onComplete: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { batchDeleter.delete(batchId) }
-            batches.value = batchRepo.load()
+            batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
             if (result.removedFromStore) {
                 message.value = UiMessage("Deleted this batch and its stamped copies. Original photos were not changed.")
                 onComplete(true)
@@ -453,7 +510,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val result = withContext(Dispatchers.IO) { batchDeleter.delete(id) }
                 if (result.removedFromStore) deleted += 1
             }
-            batches.value = batchRepo.load()
+            batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
             message.value = if (deleted > 0) {
                 val noun = if (deleted == 1) "batch" else "batches"
                 UiMessage("Deleted $deleted $noun and their stamped copies. Original photos were not changed.")
@@ -467,7 +524,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteBatchPhoto(batchId: String, photoUri: String, onComplete: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { batchDeleter.deletePhoto(batchId, photoUri) }
-            batches.value = batchRepo.load()
+            batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
             if (result.removedFromStore) {
                 message.value = UiMessage("Deleted this stamped photo. The original photo was not changed.")
                 onComplete(result.batchRemoved)
@@ -485,29 +542,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        getApplication<Application>().startActivity(
-            Intent.createChooser(intent, "Share PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        emitIntent(intent, "Share PDF", "No app could share this PDF.")
     }
 
     fun openPhotoInGallery(uri: String, mimeType: String) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(Uri.parse(uri), mimeType.ifBlank { "image/*" })
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        try {
-            getApplication<Application>().startActivity(intent)
-        } catch (_: Exception) {
-            message.value = UiMessage("No gallery app could open this photo.", true)
-        }
+        emitIntent(intent, null, "No gallery app could open this photo.")
     }
 
     fun formatBatchTime(epochMs: Long): String {
         val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy • h:mm a", Locale.US)
         return Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(formatter)
+    }
+
+    private fun emitIntent(intent: Intent, chooserTitle: String?, missingMessage: String) {
+        viewModelScope.launch {
+            intents.emit(
+                UiIntentEvent(
+                    id = UUID.randomUUID().toString(),
+                    intent = intent,
+                    chooserTitle = chooserTitle,
+                    missingMessage = missingMessage,
+                ),
+            )
+        }
+    }
+
+    private fun discardCached(removed: List<SelectedPhoto>) {
+        removed.forEach { photo ->
+            importer.deleteCached(photo.imported)
+            ThumbnailCache.remove(photo.imported.sourceUri.toString())
+        }
     }
 
     private fun stampedName(original: String, extension: String): String {
@@ -516,4 +585,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .format(Instant.now().atZone(ZoneId.systemDefault()))
         return "${base}_stamped_$stamp.$extension"
     }
+
+    private data class Quad(
+        val message: UiMessage?,
+        val reviewIndex: Int,
+        val geocoderReady: Boolean,
+        val themeMode: ThemeMode,
+    )
 }

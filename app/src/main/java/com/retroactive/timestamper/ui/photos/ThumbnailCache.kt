@@ -28,6 +28,14 @@ object ThumbnailCache {
         return decoded
     }
 
+    fun remove(uri: String) {
+        cache.remove(uri)
+    }
+
+    fun clear() {
+        cache.evictAll()
+    }
+
     private fun decodeThumbnail(file: File): ImageBitmap? {
         if (!file.exists()) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

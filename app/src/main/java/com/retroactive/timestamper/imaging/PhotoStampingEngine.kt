@@ -67,7 +67,7 @@ class PhotoStampingEngine(
     private fun writeBitmap(bitmap: Bitmap, outputFile: File, format: ImageFormat, sourceFile: File) {
         outputFile.parentFile?.mkdirs()
         FileOutputStream(outputFile).use { out ->
-            val plan = WebpFormat.encodePlan(format, sourceFile.readBytes())
+            val plan = WebpFormat.encodePlan(format, sourceFile)
             if (!bitmap.compress(plan.compressFormat, plan.quality, out)) {
                 error("Failed to encode ${format.mimeType}")
             }

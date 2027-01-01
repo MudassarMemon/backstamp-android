@@ -57,7 +57,7 @@ class PhotoImportRepository(
         val id = UUID.randomUUID().toString()
         val format = ImageFormat.JPEG
         val cacheFile = File(cacheDir(), "$id.jpg")
-        file.copyTo(cacheFile, overwrite = true)
+        moveIntoCache(file, cacheFile)
         val parsed = parser.parse(cacheFile, format.mimeType)
         return ImportedPhoto(
             id = id,
@@ -81,6 +81,27 @@ class PhotoImportRepository(
 
     fun requireOriginalUri(uri: Uri): Uri {
         return MediaUriResolver.readableOriginalUri(context, uri)
+    }
+
+    fun deleteCached(photo: ImportedPhoto) {
+        photo.cacheFile.delete()
+    }
+
+    fun clearImportCache() {
+        cacheDir().listFiles()?.forEach { file ->
+            if (file.isFile) file.delete()
+        }
+    }
+
+    private fun moveIntoCache(source: File, dest: File) {
+        if (source.absolutePath == dest.absolutePath) return
+        if (source.renameTo(dest) && dest.exists() && dest.length() > 0L) return
+        source.copyTo(dest, overwrite = true)
+        if (dest.exists() && dest.length() > 0L) {
+            source.delete()
+        } else {
+            error("Unable to keep the captured photo")
+        }
     }
 
     private fun copyUri(uri: Uri, dest: File): Boolean {

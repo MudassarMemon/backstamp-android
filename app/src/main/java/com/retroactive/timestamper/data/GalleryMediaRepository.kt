@@ -13,6 +13,7 @@ data class GalleryPhoto(
     val uri: Uri,
     val displayName: String,
     val dateTakenMs: Long,
+    val bucketName: String = "",
 )
 
 enum class GalleryAccess {
@@ -56,6 +57,7 @@ class GalleryMediaRepository(private val context: Context) {
             MediaStore.Images.Media.DISPLAY_NAME,
             MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
         )
         val sort = "${MediaStore.Images.Media.DATE_TAKEN} DESC, ${MediaStore.Images.Media.DATE_ADDED} DESC"
         context.contentResolver.query(collection, projection, null, null, sort)?.use { cursor ->
@@ -63,15 +65,18 @@ class GalleryMediaRepository(private val context: Context) {
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
             val takenCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
             val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+            val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             while (cursor.moveToNext() && photos.size < limit) {
                 val id = cursor.getLong(idCol)
                 val taken = cursor.getLong(takenCol)
                 val added = cursor.getLong(addedCol) * 1000L
+                val bucket = if (bucketCol >= 0) cursor.getString(bucketCol).orEmpty() else ""
                 photos += GalleryPhoto(
                     id = id,
                     uri = MediaUriResolver.mediaStoreImageUri(id),
                     displayName = cursor.getString(nameCol) ?: "photo_$id.jpg",
                     dateTakenMs = if (taken > 0) taken else added,
+                    bucketName = bucket,
                 )
             }
         }

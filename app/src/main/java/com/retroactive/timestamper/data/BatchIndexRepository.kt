@@ -4,6 +4,9 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 data class ExportPhotoRecord(
     val uri: String,
@@ -46,7 +49,27 @@ class BatchIndexRepository(context: Context) {
     fun save(batches: List<ExportBatchRecord>) {
         val root = JSONArray()
         batches.forEach { root.put(toJson(it)) }
-        file.writeText(root.toString())
+        atomicWrite(file, root.toString())
+    }
+
+    private fun atomicWrite(target: File, text: String) {
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeText(text)
+        try {
+            Files.move(
+                tmp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: Exception) {
+            if (!tmp.renameTo(target)) {
+                target.writeText(text)
+                tmp.delete()
+            }
+        }
     }
 
     @Synchronized

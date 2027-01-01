@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -32,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +50,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -60,24 +63,25 @@ import com.retroactive.timestamper.domain.GridReorderMath
 import com.retroactive.timestamper.domain.MissingField
 import com.retroactive.timestamper.ui.AppViewModel
 import com.retroactive.timestamper.ui.SelectedPhoto
+import com.retroactive.timestamper.ui.StampProgress
 import com.retroactive.timestamper.ui.components.AmberChip
 import com.retroactive.timestamper.ui.components.SectionLabel
-import com.retroactive.timestamper.ui.theme.Border
-import com.retroactive.timestamper.ui.theme.Cobalt
-import com.retroactive.timestamper.ui.theme.Slate600
-import com.retroactive.timestamper.ui.theme.Slate900
+import com.retroactive.timestamper.ui.theme.studioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
 fun PhotosScreen(
     photos: List<SelectedPhoto>,
+    progress: StampProgress,
     viewModel: AppViewModel,
     onSelectPhotos: () -> Unit,
     onTakePhoto: () -> Unit,
     onNext: () -> Unit,
 ) {
+    val colors = studioColors()
     val checkedCount = photos.count { it.checked }
+    val importing = progress.running
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -88,11 +92,12 @@ fun PhotosScreen(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = onSelectPhotos,
+            enabled = !importing,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Cobalt),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt),
         ) {
             Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
             Spacer(Modifier.size(8.dp))
@@ -101,14 +106,30 @@ fun PhotosScreen(
         Spacer(Modifier.height(10.dp))
         OutlinedButton(
             onClick = onTakePhoto,
+            enabled = !importing,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = Slate900)
+            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = colors.text)
             Spacer(Modifier.size(8.dp))
-            Text("Take Photo", color = Slate900, fontWeight = FontWeight.SemiBold)
+            Text("Take Photo", color = colors.text, fontWeight = FontWeight.SemiBold)
+        }
+        if (importing) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                progress.message.ifBlank { "Reading photos…" },
+                color = colors.text,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { if (progress.total == 0) 0f else progress.current / progress.total.toFloat() },
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.cobalt,
+            )
         }
         Spacer(Modifier.height(20.dp))
         Row(
@@ -116,15 +137,15 @@ fun PhotosScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Selected Photos", color = Slate900, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text("Selected Photos", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (photos.any { it.checked && viewModel.missingFields(it).isNotEmpty() }) {
                     AmberChip("Missing Info")
                     Spacer(Modifier.size(8.dp))
                 }
                 if (photos.isNotEmpty()) {
-                    TextButton(onClick = { viewModel.clearPhotos() }) {
-                        Text("Clear All", color = Slate600, fontSize = 13.sp)
+                    TextButton(onClick = { viewModel.clearPhotos() }, enabled = !importing) {
+                        Text("Clear All", color = colors.muted, fontSize = 13.sp)
                     }
                 }
             }
@@ -132,7 +153,7 @@ fun PhotosScreen(
         if (photos.isNotEmpty()) {
             Text(
                 "Long-press a photo to drag and reorder. Uncheck any photo you do not want stamped.",
-                color = Slate600,
+                color = colors.muted,
                 fontSize = 12.sp,
             )
         }
@@ -143,15 +164,24 @@ fun PhotosScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Border, RoundedCornerShape(16.dp)),
+                    .background(colors.card)
+                    .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    "Choose gallery photos or take a new one.\nOriginals stay untouched.",
-                    color = Slate600,
-                    fontSize = 14.sp,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoLibrary,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Choose gallery photos or take a new one.\nOriginals stay untouched.",
+                        color = colors.muted,
+                        fontSize = 14.sp,
+                    )
+                }
             }
         } else {
             ReorderablePhotoGrid(
@@ -166,9 +196,9 @@ fun PhotosScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Button(
                 onClick = onNext,
-                enabled = checkedCount > 0,
+                enabled = checkedCount > 0 && !importing,
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Cobalt),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt),
             ) {
                 Text("Next ($checkedCount)  →", fontWeight = FontWeight.SemiBold)
             }
@@ -191,14 +221,6 @@ private fun ReorderablePhotoGrid(
     val onMoveState = rememberUpdatedState(onMove)
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
-
-    LaunchedEffect(photos.map { it.id to it.imported.sourceUri.toString() }) {
-        withContext(Dispatchers.IO) {
-            photos.forEach { photo ->
-                ThumbnailCache.load(photo.imported.sourceUri.toString(), photo.imported.cacheFile)
-            }
-        }
-    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -270,9 +292,15 @@ private fun PhotoThumb(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
 ) {
+    val colors = studioColors()
     val uriKey = photo.imported.sourceUri.toString()
-    val bitmap = remember(uriKey, photo.imported.cacheFile.absolutePath) {
-        ThumbnailCache.get(uriKey) ?: ThumbnailCache.load(uriKey, photo.imported.cacheFile)
+    var bitmap by remember(uriKey, photo.imported.cacheFile.absolutePath) {
+        mutableStateOf(ThumbnailCache.get(uriKey))
+    }
+    LaunchedEffect(uriKey, photo.imported.cacheFile.absolutePath) {
+        bitmap = withContext(Dispatchers.IO) {
+            ThumbnailCache.load(uriKey, photo.imported.cacheFile)
+        }
     }
     val onDragStartState = rememberUpdatedState(onDragStart)
     val onDragState = rememberUpdatedState(onDrag)
@@ -309,9 +337,10 @@ private fun PhotoThumb(
                     )
                 },
         ) {
-            if (bitmap != null) {
+            val image = bitmap
+            if (image != null) {
                 Image(
-                    bitmap = bitmap,
+                    bitmap = image,
                     contentDescription = photo.imported.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -320,7 +349,7 @@ private fun PhotoThumb(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFF1F5F9)),
+                        .background(colors.placeholder),
                 )
             }
             Icon(
@@ -347,18 +376,27 @@ private fun PhotoThumb(
                 )
             }
         }
-        Checkbox(
-            checked = photo.checked,
-            onCheckedChange = { onToggle() },
+        Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(2.dp)
-                .size(28.dp),
-            colors = CheckboxDefaults.colors(
-                checkedColor = Cobalt,
-                uncheckedColor = Color.White,
-                checkmarkColor = Color.White,
-            ),
-        )
+                .size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.38f)),
+            )
+            Checkbox(
+                checked = photo.checked,
+                onCheckedChange = { onToggle() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = colors.cobalt,
+                    uncheckedColor = Color.White,
+                    checkmarkColor = Color.White,
+                ),
+            )
+        }
     }
 }

@@ -48,7 +48,10 @@ import androidx.navigation.compose.rememberNavController
 import com.backstamp.app.data.GalleryAccess
 import com.backstamp.app.data.GalleryMediaRepository
 import com.backstamp.app.domain.ThemePreference
+import com.backstamp.app.ui.AppLinks
+import com.backstamp.app.ui.AppNavigation
 import com.backstamp.app.ui.AppViewModel
+import com.backstamp.app.ui.about.AboutScreen
 import com.backstamp.app.ui.camera.CameraCaptureScreen
 import com.backstamp.app.ui.components.AppHeader
 import com.backstamp.app.ui.components.ThemeToggleButton
@@ -81,8 +84,9 @@ class MainActivity : ComponentActivity() {
                 val snackbar = remember { SnackbarHostState() }
                 val backStack by navController.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route ?: "photos"
-                val showChrome = route in setOf("photos", "settings", "exports")
+                val showChrome = AppNavigation.showsBottomBar(route)
                 val batchRoute = route?.startsWith("batch/") == true
+                val aboutRoute = route == "about"
                 val cameraRoute = route == "camera"
                 var showPermissionRationale by remember { mutableStateOf(false) }
 
@@ -199,7 +203,7 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         if (showChrome || route == "review" || route == "gallery" || batchRoute) {
                             AppHeader(
-                                onBack = if (route == "review" || route == "gallery" || batchRoute) {
+                                onBack = if (route == "review" || route == "gallery" || batchRoute || aboutRoute) {
                                     { navController.popBackStack() }
                                 } else {
                                     null
@@ -221,30 +225,31 @@ class MainActivity : ComponentActivity() {
                         if (showChrome) {
                             NavigationBar(containerColor = colors.navBar) {
                                 val navigateTab: (String) -> Unit = { destination ->
+                                    val restore = AppNavigation.restoreTabState(route, destination)
                                     navController.navigate(destination) {
                                         popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+                                            saveState = restore
                                         }
                                         launchSingleTop = true
-                                        restoreState = true
+                                        restoreState = restore
                                     }
                                 }
                                 NavigationBarItem(
-                                    selected = route == "photos",
+                                    selected = AppNavigation.selectedTab(route) == "photos",
                                     onClick = { navigateTab("photos") },
                                     icon = { Icon(Icons.Outlined.Photo, contentDescription = "Photos") },
                                     label = { Text("Photos") },
                                     colors = navColors(),
                                 )
                                 NavigationBarItem(
-                                    selected = route == "settings",
+                                    selected = AppNavigation.selectedTab(route) == "settings",
                                     onClick = { navigateTab("settings") },
                                     icon = { Icon(Icons.Outlined.Tune, contentDescription = "Stamp Settings") },
                                     label = { Text("Stamp Settings") },
                                     colors = navColors(),
                                 )
                                 NavigationBarItem(
-                                    selected = route == "exports",
+                                    selected = AppNavigation.selectedTab(route) == "exports",
                                     onClick = { navigateTab("exports") },
                                     icon = { Icon(Icons.Outlined.FileUpload, contentDescription = "Exports") },
                                     label = { Text("Exports") },
@@ -310,6 +315,7 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 settings = state.settings,
                                 onChange = viewModel::updateSettings,
+                                onOpenAbout = { navController.navigate("about") },
                             )
                         }
                         composable("exports") {
@@ -336,7 +342,11 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                                 onStamped = {
                                     navController.navigate("exports") {
-                                        popUpTo("photos")
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            inclusive = false
+                                            saveState = false
+                                        }
+                                        launchSingleTop = true
                                     }
                                 },
                             )
@@ -360,6 +370,21 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("about") {
+                            AboutScreen(
+                                onOpenPrivacy = {
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(AppLinks.PRIVACY_POLICY_URL),
+                                    )
+                                    try {
+                                        startActivity(intent)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        viewModel.reportBrowserMissing()
+                                    }
+                                },
                             )
                         }
                         composable("camera") {

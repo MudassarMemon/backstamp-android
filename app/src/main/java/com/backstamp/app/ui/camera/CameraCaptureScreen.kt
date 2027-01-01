@@ -364,7 +364,9 @@ fun CameraCaptureScreen(
                                     capturing = false
                                     error = exception.message
                                 }
-                                Log.e("Backstamp", "Capture failed", exception)
+                                if (com.backstamp.app.BuildConfig.DEBUG) {
+                                    Log.e("Backstamp", "Capture failed", exception)
+                                }
                             }
                         },
                     )

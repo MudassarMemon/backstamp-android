@@ -8,7 +8,7 @@ enum class ThemeMode {
 
     companion object {
         fun fromStored(raw: String?): ThemeMode {
-            return entries.firstOrNull { it.name == raw } ?: SYSTEM
+            return entries.firstOrNull { it.name == raw } ?: LIGHT
         }
     }
 }

@@ -92,7 +92,7 @@ data class AppUiState(
     val message: UiMessage? = null,
     val reviewIndex: Int = 0,
     val geocoderReady: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
 ) {
     val checkedPhotos: List<SelectedPhoto> get() = photos.filter { it.checked }
     val checkedCount: Int get() = checkedPhotos.size
@@ -116,7 +116,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val message = MutableStateFlow<UiMessage?>(null)
     private val reviewIndex = MutableStateFlow(0)
     private val settingsState = MutableStateFlow(StampSettings())
-    private val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
+    private val themeMode = MutableStateFlow(ThemeMode.LIGHT)
     private val galleryPhotos = MutableStateFlow<List<GalleryPhoto>>(emptyList())
     private val galleryAccess = MutableStateFlow(GalleryAccess.NONE)
     private val mediaLocationGranted = MutableStateFlow(false)
@@ -167,6 +167,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reportPdfViewerMissing(displayName: String) {
         message.value = UiMessage(SavedPdfViewer.savedWhereMessage(displayName))
+    }
+
+    fun reportBrowserMissing() {
+        message.value = UiMessage("No browser is available to open the privacy policy.", true)
     }
 
     fun reportIntentMissing(event: UiIntentEvent) {

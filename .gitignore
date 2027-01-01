@@ -1,6 +1,11 @@
 *.iml
 .gradle/
 /local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+upload-keystore.*
 /.idea/
 .DS_Store
 /build/

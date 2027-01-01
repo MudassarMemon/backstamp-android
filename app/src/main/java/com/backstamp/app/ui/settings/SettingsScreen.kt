@@ -8,7 +8,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +35,7 @@ import java.time.LocalDateTime
 fun SettingsScreen(
     settings: StampSettings,
     onChange: ((StampSettings) -> StampSettings) -> Unit,
+    onOpenAbout: () -> Unit = {},
 ) {
     val colors = studioColors()
     val sample = PhotoMetadata(
@@ -51,7 +59,14 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp)
             .padding(top = 16.dp),
     ) {
-        SectionLabel("Stamp Settings", "Customize how timestamps appear")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SectionLabel("Stamp Settings", "Customize how timestamps appear")
+            }
+            IconButton(onClick = onOpenAbout) {
+                Icon(Icons.Outlined.Info, contentDescription = "About Backstamp", tint = colors.muted)
+            }
+        }
         Spacer(Modifier.height(16.dp))
         Text("Live Preview", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Spacer(Modifier.height(8.dp))

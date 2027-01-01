@@ -11,7 +11,7 @@ data class PdfOpenRequest(
 
 object SavedPdfViewer {
     const val MIME_TYPE = "application/pdf"
-    const val SAVE_FOLDER = "Documents/Retroactive Photo Timestamper"
+    const val SAVE_FOLDER = "Documents/Backstamp"
 
     sealed class Outcome {
         data class Saved(val uri: String, val displayName: String) : Outcome()

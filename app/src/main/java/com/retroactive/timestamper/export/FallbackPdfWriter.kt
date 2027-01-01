@@ -22,8 +22,10 @@ object FallbackPdfWriter {
 
         val catalogId = 1
         val pagesId = 2
+        val infoId = 3
         objects += ByteArray(0) // placeholder catalog
         objects += ByteArray(0) // placeholder pages
+        objects += ByteArray(0) // placeholder info
 
         val pageIds = mutableListOf<Int>()
         pages.forEachIndexed { pageIndex, pagePhotos ->
@@ -66,6 +68,10 @@ object FallbackPdfWriter {
         objects[catalogId - 1] = "<< /Type /Catalog /Pages $pagesId 0 R >>".toByteArray(Charsets.US_ASCII)
         objects[pagesId - 1] =
             "<< /Type /Pages /Kids [$kids] /Count ${pageIds.size} >>".toByteArray(Charsets.US_ASCII)
+        objects[infoId - 1] = (
+            "<< /Title (${escape(title)}) /Creator (${escape(MediaStoreExporter.APP_BRAND)}) " +
+                "/Producer (${escape(MediaStoreExporter.APP_BRAND)}) >>"
+            ).toByteArray(Charsets.US_ASCII)
 
         val out = ByteArrayOutputStream()
         out.write("%PDF-1.4\n".toByteArray(Charsets.US_ASCII))
@@ -83,7 +89,7 @@ object FallbackPdfWriter {
             out.write(String.format(Locale.US, "%010d 00000 n \n", offsets[i]).toByteArray(Charsets.US_ASCII))
         }
         out.write(
-            "trailer\n<< /Size ${objects.size + 1} /Root $catalogId 0 R >>\nstartxref\n$xref\n%%EOF\n"
+            "trailer\n<< /Size ${objects.size + 1} /Root $catalogId 0 R /Info $infoId 0 R >>\nstartxref\n$xref\n%%EOF\n"
                 .toByteArray(Charsets.US_ASCII),
         )
         outputFile.parentFile?.mkdirs()

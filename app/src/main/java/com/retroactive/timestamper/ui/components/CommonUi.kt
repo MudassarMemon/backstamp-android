@@ -42,7 +42,7 @@ import com.retroactive.timestamper.ui.theme.studioColors
 
 @Composable
 fun AppHeader(
-    title: String = "Retroactive Photo Timestamper",
+    title: String = "Backstamp",
     onBack: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {

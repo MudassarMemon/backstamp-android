@@ -119,7 +119,7 @@ fun ExportsScreen(
                     .padding(24.dp),
             ) {
                 Text(
-                    "Stamped copies land in Pictures/Retroactive Photo Timestamper. Batches stay on this device.",
+                    "Stamped copies land in Pictures/Backstamp. Batches stay on this device.",
                     color = colors.muted,
                 )
             }

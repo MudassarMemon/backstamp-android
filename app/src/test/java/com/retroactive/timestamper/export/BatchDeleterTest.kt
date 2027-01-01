@@ -273,7 +273,9 @@ class BatchDeleterTest {
 
     @Test
     fun ownedPathGuardRecognizesAppFoldersOnly() {
+        assertTrue(OwnedExportGuard.isOwnedPath("Pictures/Backstamp/", null))
         assertTrue(OwnedExportGuard.isOwnedPath("Pictures/Retroactive Photo Timestamper/", null))
+        assertTrue(OwnedExportGuard.isOwnedPath(null, "/storage/emulated/0/Documents/Backstamp/a.pdf"))
         assertTrue(OwnedExportGuard.isOwnedPath(null, "/storage/emulated/0/Documents/Retroactive Photo Timestamper/a.pdf"))
         assertFalse(OwnedExportGuard.isOwnedPath("DCIM/Camera/", "/storage/emulated/0/DCIM/Camera/orig.jpg"))
     }

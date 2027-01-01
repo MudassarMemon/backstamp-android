@@ -44,7 +44,7 @@ class SavedPdfViewerTest {
     @Test
     fun opensOncePerSuccessfulExport() {
         val opener = PdfOpenOnce()
-        val saved = SavedPdfViewer.Outcome.Saved(savedUri, "timestamper_abcd1234.pdf")
+        val saved = SavedPdfViewer.Outcome.Saved(savedUri, "backstamp_abcd1234.pdf")
         val first = opener.take("export-1", saved)
         val again = opener.take("export-1", saved)
         val nextExport = opener.take("export-2", saved)
@@ -54,8 +54,8 @@ class SavedPdfViewerTest {
         assertNull(opener.take("export-3", SavedPdfViewer.Outcome.Cancelled))
         assertNull(opener.take("export-4", SavedPdfViewer.Outcome.Failed("nope")))
         assertEquals(
-            "PDF saved to Documents/Retroactive Photo Timestamper/timestamper_abcd1234.pdf.",
-            SavedPdfViewer.savedWhereMessage("timestamper_abcd1234.pdf"),
+            "PDF saved to Documents/Backstamp/backstamp_abcd1234.pdf.",
+            SavedPdfViewer.savedWhereMessage("backstamp_abcd1234.pdf"),
         )
     }
 }

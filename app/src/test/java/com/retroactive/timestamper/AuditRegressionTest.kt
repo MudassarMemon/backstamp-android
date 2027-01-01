@@ -308,13 +308,21 @@ class AuditRegressionTest {
         assertFalse(OwnedExportGuard.isOwnedPath("Pictures/OtherApp", null))
         assertFalse(OwnedExportGuard.isOwnedPath("UNKNOWN", null))
         assertFalse(OwnedExportGuard.isOwnedPath(null, "UNKNOWN"))
+        assertTrue(OwnedExportGuard.isOwnedPath("Pictures/Backstamp/", null))
         assertTrue(OwnedExportGuard.isOwnedPath("Pictures/Retroactive Photo Timestamper/", null))
+        assertTrue(
+            OwnedExportGuard.isOwnedPath(
+                null,
+                "/storage/emulated/0/Pictures/Backstamp/stamp.jpg",
+            ),
+        )
         assertTrue(
             OwnedExportGuard.isOwnedPath(
                 null,
                 "/storage/emulated/0/Pictures/Retroactive Photo Timestamper/stamp.jpg",
             ),
         )
+        assertTrue(OwnedExportGuard.isOwnedPath("Documents/Backstamp", null))
         assertTrue(OwnedExportGuard.isOwnedPath("Documents/Retroactive Photo Timestamper", null))
         assertEquals(Surface.ROTATION_0, CaptureRotation.target(null))
         assertEquals(Surface.ROTATION_90, CaptureRotation.target(Surface.ROTATION_90))

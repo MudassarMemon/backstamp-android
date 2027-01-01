@@ -193,8 +193,12 @@ class MediaStoreExporter(private val context: Context) {
     private enum class Ownership { OWNED, FOREIGN, MISSING, UNKNOWN }
 
     companion object {
-        const val FOLDER_NAME = "Retroactive Photo Timestamper"
-        const val IMAGE_RELATIVE_PATH = "Pictures/Retroactive Photo Timestamper"
-        const val PDF_RELATIVE_PATH = "Documents/Retroactive Photo Timestamper"
+        const val FOLDER_NAME = "Backstamp"
+        const val IMAGE_RELATIVE_PATH = "Pictures/Backstamp"
+        const val PDF_RELATIVE_PATH = "Documents/Backstamp"
+        const val LEGACY_FOLDER_NAME = "Retroactive Photo Timestamper"
+        const val LEGACY_IMAGE_RELATIVE_PATH = "Pictures/Retroactive Photo Timestamper"
+        const val LEGACY_PDF_RELATIVE_PATH = "Documents/Retroactive Photo Timestamper"
+        const val APP_BRAND = "Backstamp"
     }
 }

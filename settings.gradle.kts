@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RetroactivePhotoTimestamper"
+rootProject.name = "Backstamp"
 include(":app")

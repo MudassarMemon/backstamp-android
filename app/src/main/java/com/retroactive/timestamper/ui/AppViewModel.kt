@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.retroactive.timestamper.TimestamperApplication
+import com.retroactive.timestamper.BackstampApplication
 import com.retroactive.timestamper.capture.CaptureFix
 import com.retroactive.timestamper.capture.CapturedPhotoWriter
 import com.retroactive.timestamper.data.BatchIndexRepository
@@ -107,7 +107,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val mediaStore = MediaStoreExporter(application)
     private val batchDeleter = BatchDeleter(batchRepo, mediaStore::deleteOwnedExport)
     private val pdfExporter = PdfSheetExporter()
-    private val timestamperApp = application as TimestamperApplication
+    private val backstampApp = application as BackstampApplication
 
     private val photos = MutableStateFlow<List<SelectedPhoto>>(emptyList())
     private val batches = MutableStateFlow<List<ExportBatchRecord>>(emptyList())
@@ -125,14 +125,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val galleryAccessState: StateFlow<GalleryAccess> = galleryAccess.asStateFlow()
     val mediaLocationState: StateFlow<Boolean> = mediaLocationGranted.asStateFlow()
     val intentEvents: SharedFlow<UiIntentEvent> = intents.asSharedFlow()
-    val geocoderReady: StateFlow<Boolean> = timestamperApp.geocoderReady
+    val geocoderReady: StateFlow<Boolean> = backstampApp.geocoderReady
 
     val uiState: StateFlow<AppUiState> = combine(
         photos,
         settingsState,
         batches,
         progress,
-        combine(message, reviewIndex, timestamperApp.geocoderReady, themeMode) { msg, index, geocoder, theme ->
+        combine(message, reviewIndex, backstampApp.geocoderReady, themeMode) { msg, index, geocoder, theme ->
             Quad(msg, index, geocoder, theme)
         },
     ) { photoList, settings, batchList, stampProgress, extra ->
@@ -401,7 +401,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 discardCached(finished)
                 ThumbnailCache.clear()
                 progress.value = StampProgress()
-                message.value = UiMessage("Saved ${saved.size} stamped photo(s) to Pictures/Retroactive Photo Timestamper.")
+                message.value = UiMessage("Saved ${saved.size} stamped photo(s) to Pictures/Backstamp.")
                 onComplete(batchId)
             } catch (error: Exception) {
                 progress.value = StampProgress()
@@ -432,15 +432,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val pdfFile = File(workDir, "batch.pdf")
                 withContext(Dispatchers.Default) {
-                    pdfExporter.export(pdfPhotos, pdfFile, "Retroactive Photo Timestamper")
+                    pdfExporter.export(pdfPhotos, pdfFile, MediaStoreExporter.APP_BRAND)
                 }
-                val name = "timestamper_${batch.id.take(8)}.pdf"
+                val name = "backstamp_${batch.id.take(8)}.pdf"
                 val saved = withContext(Dispatchers.IO) { mediaStore.savePdf(pdfFile, name) }
                 val updated = batch.copy(pdfUri = saved.uri.toString(), pdfName = saved.displayName)
                 withContext(Dispatchers.IO) { batchRepo.upsert(updated) }
                 batches.value = withContext(Dispatchers.IO) { batchRepo.load() }
                 progress.value = StampProgress()
-                message.value = UiMessage("PDF saved to Documents/Retroactive Photo Timestamper.")
+                message.value = UiMessage("PDF saved to Documents/Backstamp.")
                 val savedUri = saved.uri.toString()
                 if (SavedPdfViewer.shouldOpen(SavedPdfViewer.Outcome.Saved(savedUri, saved.displayName))) {
                     val intent = SavedPdfViewer.viewIntent(savedUri)

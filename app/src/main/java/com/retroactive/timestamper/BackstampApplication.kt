@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class TimestamperApplication : Application() {
+class BackstampApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _geocoderReady = MutableStateFlow(false)
     val geocoderReady: StateFlow<Boolean> = _geocoderReady.asStateFlow()

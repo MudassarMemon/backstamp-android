@@ -33,11 +33,14 @@ class PdfSheetExporterTest {
                 PdfPhoto(photo, "Third photo"),
             ),
             outputFile = output,
-            title = "Retroactive Photo Timestamper",
+            title = "Backstamp",
         )
         assertTrue(output.exists())
         assertTrue(output.length() > 100)
-        val header = output.readBytes().take(5).toByteArray().toString(Charsets.US_ASCII)
+        val bytes = output.readBytes()
+        val header = bytes.take(5).toByteArray().toString(Charsets.US_ASCII)
         assertTrue(header.startsWith("%PDF"))
+        val pdfText = bytes.toString(Charsets.ISO_8859_1)
+        assertTrue(pdfText.contains("Backstamp"))
     }
 }

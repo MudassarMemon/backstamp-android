@@ -77,6 +77,7 @@ class PdfSheetExporter {
 
             outputFile.parentFile?.mkdirs()
             FileOutputStream(outputFile).use { document.writeTo(it) }
+            runCatching { PdfDocumentInfo.write(outputFile, title, MediaStoreExporter.APP_BRAND) }
         } finally {
             document.close()
         }

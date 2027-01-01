@@ -132,7 +132,7 @@ private val DarkColors = darkColorScheme(
 fun studioColors(): StudioColors = LocalStudioColors.current
 
 @Composable
-fun TimestamperTheme(
+fun BackstampTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit,
 ) {

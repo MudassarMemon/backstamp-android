@@ -7,6 +7,13 @@ enum class ExportDeleteOutcome {
 }
 
 object OwnedExportGuard {
+    private val ownedRoots = listOf(
+        MediaStoreExporter.IMAGE_RELATIVE_PATH,
+        MediaStoreExporter.PDF_RELATIVE_PATH,
+        MediaStoreExporter.LEGACY_IMAGE_RELATIVE_PATH,
+        MediaStoreExporter.LEGACY_PDF_RELATIVE_PATH,
+    )
+
     fun isOwnedPath(relativePath: String?, dataPath: String?): Boolean {
         if (relativePath.isNullOrBlank() && dataPath.isNullOrBlank()) return false
         return isOwnedRelative(relativePath) || isOwnedData(dataPath)
@@ -14,16 +21,14 @@ object OwnedExportGuard {
 
     fun isOwnedRelative(relativePath: String?): Boolean {
         val normalized = normalize(relativePath) ?: return false
-        return matchesExportRoot(normalized, MediaStoreExporter.IMAGE_RELATIVE_PATH) ||
-            matchesExportRoot(normalized, MediaStoreExporter.PDF_RELATIVE_PATH)
+        return ownedRoots.any { root -> matchesExportRoot(normalized, root) }
     }
 
     fun isOwnedData(dataPath: String?): Boolean {
         val normalized = normalize(dataPath) ?: return false
-        return normalized.contains("/${MediaStoreExporter.IMAGE_RELATIVE_PATH}/") ||
-            normalized.endsWith("/${MediaStoreExporter.IMAGE_RELATIVE_PATH}") ||
-            normalized.contains("/${MediaStoreExporter.PDF_RELATIVE_PATH}/") ||
-            normalized.endsWith("/${MediaStoreExporter.PDF_RELATIVE_PATH}")
+        return ownedRoots.any { root ->
+            normalized.contains("/$root/") || normalized.endsWith("/$root")
+        }
     }
 
     private fun matchesExportRoot(path: String, root: String): Boolean {

@@ -58,7 +58,7 @@ import com.retroactive.timestamper.ui.gallery.GalleryPickerScreen
 import com.retroactive.timestamper.ui.photos.PhotosScreen
 import com.retroactive.timestamper.ui.review.ReviewScreen
 import com.retroactive.timestamper.ui.settings.SettingsScreen
-import com.retroactive.timestamper.ui.theme.TimestamperTheme
+import com.retroactive.timestamper.ui.theme.BackstampTheme
 import com.retroactive.timestamper.ui.theme.studioColors
 import kotlinx.coroutines.flow.collectLatest
 
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val darkTheme = ThemePreference.isDark(state.themeMode, systemDark)
-            TimestamperTheme(themeMode = state.themeMode) {
+            BackstampTheme(themeMode = state.themeMode) {
                 val colors = studioColors()
                 val navController = rememberNavController()
                 val galleryPhotos by viewModel.galleryPhotoState.collectAsStateWithLifecycle()
@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
                         title = { Text("Photo and location access") },
                         text = {
                             Text(
-                                "Retroactive Photo Timestamper needs photo access to list your gallery, " +
+                                "Backstamp needs photo access to list your gallery, " +
                                     "and media location access so GPS coordinates stored in each photo can be read offline. " +
                                     "Original photos are never changed. If you decline, you can still browse files, but GPS may be hidden.",
                             )

@@ -13,8 +13,8 @@
 
 ## Owner actions
 - [ ] Create Play Console account and pay the registration fee
-- [ ] Fill `[OWNER CONTACT EMAIL]` in the privacy policy and host `docs/privacy-policy.html` at a public HTTPS URL
-- [ ] Set `AppLinks.PRIVACY_POLICY_URL` to that hosted URL
+- [x] Privacy policy contact (GitHub Issues) filled in and published at https://github.com/MudassarMemon/backstamp-android/blob/main/docs/privacy-policy.md
+- [x] `AppLinks.PRIVACY_POLICY_URL` set to the published policy
 - [ ] Choose a license for the repository (none is included; this is an owner decision)
 - [ ] Generate the upload keystore locally and keep it offline
 - [ ] Create the Play app, complete store listing, content rating, data safety, ads declaration (**No ads**), target audience, and photo permission declaration

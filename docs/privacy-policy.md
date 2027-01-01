@@ -1,8 +1,9 @@
 # Backstamp Privacy Policy
 
-**Effective date:** January 2027
-
-**TODO(owner):** add the public contact email here before publishing: `[OWNER CONTACT EMAIL]`
+**Effective date:** January 1, 2027  
+**App:** Backstamp (Android)  
+**Developer:** Mudassar Memon  
+**Contact:** [https://github.com/MudassarMemon/backstamp-android/issues](https://github.com/MudassarMemon/backstamp-android/issues)
 
 Backstamp is an offline Android app that writes date, location, and compass heading onto **copies** of photos. This policy describes what the app does with information on the device.
 
@@ -52,4 +53,5 @@ If this policy changes, the effective date above will be updated.
 
 ## Contact
 
-**TODO(owner):** `[OWNER CONTACT EMAIL]`
+For questions or privacy inquiries about Backstamp, open an issue on GitHub:  
+[https://github.com/MudassarMemon/backstamp-android/issues](https://github.com/MudassarMemon/backstamp-android/issues)
